@@ -1,4 +1,6 @@
-# Panduan Deploy Lengkap — Sistem Manajemen PKM 3A2 v1.1.0
+# Panduan Deploy Lengkap — PKM-UNTARA v1.3.0
+
+PKM-UNTARA — Sistem Manajemen Pengabdian Kepada Masyarakat, Universitas Tangerang Raya. Developed & Designed by Fatur Rizky Fahriansyah. Copyright (c) 2026 Fatur Rizky Fahriansyah. All rights reserved.
 
 Dari nol sampai siap dipakai dan teruji. Satu kali deploy berisi semua modul: kepanitiaan, administrasi, keuangan, operasional, registrasi Hari-H (bisa offline), konsumsi, materi & kuis, **game kuis dengan papan peringkat (gaya Kahoot/Quizizz) dan permainan latihan (gaya Wordwall)**, roda undian, dokumentasi, evaluasi, sertifikat elektronik, laporan, situs publik, aplikasi PWA, dan notifikasi.
 
@@ -8,9 +10,35 @@ Dari nol sampai siap dipakai dan teruji. Satu kali deploy berisi semua modul: ke
 | Perangkat | **Laptop** untuk deploy (editor Apps Script dan unggah GitHub sulit dari iPhone). iPhone untuk uji. |
 | Akun Google proyek | `a2teknologi.informasi@gmail.com` |
 | Akun GitHub kelas | `a2teknologiinfo…` |
-| Paket | `pkm3a2-v1.1.0.zip` (ekstrak di laptop) |
+| Paket | `pkm-untara-v1.3.0.zip` (ekstrak di laptop) |
 
 > **Aturan rahasia.** API key MPWA, kata sandi, dan token **tidak pernah** ditempel ke chat, ke file mana pun di repository, atau ke `config.js`. Rahasia hanya disimpan di **Script Properties** Apps Script. Repository GitHub boleh publik karena tidak berisi rahasia.
+
+## Sudah memasang versi sebelumnya? Langkah pembaruan ke v1.3.0
+
+Langkah 1–6 di bawah berlaku untuk pembaruan dari v1.1 maupun v1.2. Hal yang baru di v1.3:
+
+- `setup` sekaligus **memisahkan role Admin dan Ketua**. Akun Anda tetap Admin, dan karena jabatannya Ketua, akun itu otomatis juga mendapat role Ketua. Kata sandi dan sesi tidak berubah.
+- **Nama akun utama masih salah** (misalnya sapaan menampilkan nama orang lain)? Pilih salah satu:
+  - Apps Script → **Setelan proyek → Properti skrip**: ubah `ADMIN_NAME` menjadi nama lengkap Anda (misalnya `Fatur Rizky Fahriansyah`). Lalu di editor pilih fungsi **`aturAkunUtama`** → **Jalankan**. Akun dengan nomor `ADMIN_PHONE` mendapat nama itu, role Admin + Ketua, dan jabatan Ketua.
+  - Atau, di aplikasi: **Pengguna → Ubah** pada akun Anda. Ganti nama, isi jabatan `Ketua`, dan centang role **Admin Sistem** dan **Ketua**.
+- Admin lain yang bukan berjabatan Ketua **tidak** otomatis menjadi Ketua. Periksa **Audit log → migrasi role 1 3**, lalu atur role mereka di menu Pengguna bila perlu.
+
+
+
+1. **Backend:** buka editor Apps Script, buka `Kode.gs`, hapus semua isinya, lalu tempel seluruh isi `dist/Code.gs` versi terbaru dan klik **Simpan**. Berkas `backend/src/*.js` **tidak perlu** disalin satu per satu karena semuanya sudah tergabung di `dist/Code.gs`.
+2. Pilih fungsi `setup`, klik **Jalankan** sekali. Langkah ini aman dan tidak menghapus data. Fungsinya mengganti nama sistem di Pengaturan menjadi PKM-UNTARA, tetapi hanya bila nilainya masih bawaan lama. Format nomor surat dan sertifikat diganti hanya bila belum ada surat bernomor atau sertifikat terbit, supaya penomoran tidak campur.
+3. **Deploy → Kelola deployment → ikon pensil → Versi baru → Deploy.** URL API tetap sama.
+4. **Frontend:** unggah ulang seluruh isi folder `frontend/` ke repo dan timpa berkas lama. Berkas baru yang ikut terunggah:
+   - `assets/js/brand.js`;
+   - `assets/img/logo-*.png`, `icon-maskable-512.png`;
+   - `assets/vendor/THIRD_PARTY_LICENSES.md`.
+
+   Sertakan juga `LICENSE` dan `KEPEMILIKAN_DAN_HAK_CIPTA.md` di akar repo. **Isi `API_URL` di `config.js` lagi** bila berkas itu ikut tertimpa.
+5. Buka aplikasi, lalu ketuk **Muat ulang** pada banner versi baru. Ikon di Layar Utama iPhone baru berganti ke logo PKM-UNTARA setelah ikon lama dihapus dan aplikasi dipasang ulang lewat Safari (Bagikan → Tambahkan ke Layar Utama).
+6. Folder Drive dan spreadsheet lama (**PKM 3A2 - …**) tetap dipakai karena dicari lewat ID, bukan nama. Ganti namanya secara manual di Drive bila ingin.
+
+Repositori dan folder boleh tetap bernama `pkm3a2`. Untuk instalasi baru, contoh di panduan ini tetap memakai `pkm3a2`; nama repo menentukan alamat situs. Soal akun mana yang sebaiknya memiliki repo, lihat `KEPEMILIKAN_DAN_HAK_CIPTA.md` bagian 4.
 
 ## Daftar isi
 
@@ -32,7 +60,7 @@ Dari nol sampai siap dipakai dan teruji. Satu kali deploy berisi semua modul: ke
 
 ## 0. Persiapan
 
-1. Ekstrak `pkm3a2-v1.1.0.zip`. Isi penting:
+1. Ekstrak `pkm-untara-v1.3.0.zip`. Isi penting:
 
    | Folder/berkas | Untuk |
    | --- | --- |
@@ -44,7 +72,7 @@ Dari nol sampai siap dipakai dan teruji. Satu kali deploy berisi semua modul: ke
    | `tests/` | Uji otomatis lokal |
 
 2. Siapkan:
-   - Nomor WhatsApp **Ketua/Admin** (untuk login pertama).
+   - Nomor WhatsApp **pengelola utama** (akun pertama: role sistem Admin + Ketua, jabatan Ketua).
    - Laptop dengan Chrome/Edge/Safari, sudah masuk ke akun Google proyek **saja** (jika banyak akun Google masuk di browser yang sama, editor Apps Script kadang salah akun; pakai jendela Incognito/profil terpisah).
    - Aktifkan **Verifikasi 2 Langkah** di akun Google proyek dan akun GitHub kelas.
 
@@ -55,7 +83,7 @@ Dari nol sampai siap dipakai dan teruji. Satu kali deploy berisi semua modul: ke
 ### 1.1 Buat proyek
 
 1. Buka <https://script.google.com> dengan akun `a2teknologi.informasi@gmail.com` → **Proyek baru**.
-2. Klik judul "Proyek tanpa judul" → ganti menjadi `PKM 3A2 Backend`.
+2. Klik judul "Proyek tanpa judul" → ganti menjadi `PKM-UNTARA Backend`.
 3. Klik ikon roda gigi **Setelan Project**:
    - Zona waktu: **(GMT+07:00) Jakarta**.
    - Centang **Tampilkan file manifes "appsscript.json" di editor**.
@@ -73,15 +101,15 @@ Dari nol sampai siap dipakai dan teruji. Satu kali deploy berisi semua modul: ke
 
 | Properti | Isi | Wajib |
 | --- | --- | --- |
-| `ADMIN_PHONE` | Nomor WhatsApp Ketua/Admin, contoh `081234567890` | Ya |
-| `ADMIN_NAME` | Nama lengkap Ketua/Admin | Ya |
+| `ADMIN_PHONE` | Nomor WhatsApp pengelola utama, contoh `081234567890` | Ya |
+| `ADMIN_NAME` | Nama lengkap pengelola utama (contoh: `Fatur Rizky Fahriansyah`). Dipakai saat akun pertama dibuat dan oleh `aturAkunUtama` | Ya |
 
 Klik **Simpan properti skrip**. Properti lain (`SPREADSHEET_ID`, `ROOT_FOLDER_ID`, `FOLDERS_JSON`, `PEPPER`) dibuat otomatis oleh `setup`. **Jangan pernah menghapus `PEPPER`** — tanpa itu semua kata sandi harus direset satu per satu.
 
 ### 1.4 Jalankan setup
 
 1. Di editor, pilih fungsi **`setup`** pada menu di sebelah tombol **Jalankan** → klik **Jalankan**.
-2. Google meminta izin: pilih akun proyek → **Lanjutan** → **Buka PKM 3A2 Backend (tidak aman)** → **Izinkan**.
+2. Google meminta izin: pilih akun proyek → **Lanjutan** → **Buka PKM-UNTARA Backend (tidak aman)** → **Izinkan**.
    - Peringatan "tidak aman" muncul karena skrip buatan sendiri belum diverifikasi Google.
    - Izin yang diminta: Google Sheets, Google Drive, Google Docs (membuat laporan PDF/DOCX), koneksi ke layanan luar (MPWA), dan pengelolaan pemicu terjadwal (backup harian).
 3. Buka **Log eksekusi**. Harus tampil ringkasan setup dan baris:
@@ -90,8 +118,8 @@ Klik **Simpan properti skrip**. Properti lain (`SPREADSHEET_ID`, `ROOT_FOLDER_ID
 
    **Catat** kata sandi itu (jangan dikirim ke grup/chat).
 4. Setup membuat:
-   - Spreadsheet **PKM 3A2 - Database** (41 sheet, termasuk `_PocLog` untuk uji).
-   - Folder Drive **PKM 3A2 - Sistem** berisi subfolder: Surat, Keuangan, Materi, Dokumentasi, Sertifikat, Laporan, Publik, Backup, Uji.
+   - Spreadsheet **PKM-UNTARA - Database** (41 sheet, termasuk `_PocLog` untuk uji).
+   - Folder Drive **PKM-UNTARA - Sistem** berisi subfolder: Surat, Keuangan, Materi, Dokumentasi, Sertifikat, Laporan, Publik, Backup, Uji.
    - Peran bawaan, 9 divisi, formulir evaluasi peserta dan panitia, akun Admin pertama.
    - Pemicu terjadwal: **backup harian 01.00 WIB** dan **ringkasan WhatsApp 07.00 WIB** (ringkasan nonaktif sampai diaktifkan di Pengaturan).
 5. `setup` aman dijalankan ulang: tidak menggandakan sheet, peran, divisi, atau admin. Jika kata sandi awal tidak muncul (karena admin sudah ada), gunakan fungsi `resetSandiAdmin`.
@@ -109,11 +137,11 @@ Fungsi editor lain yang tersedia:
 
 1. **Deploy → Deployment baru** → ikon roda gigi → **Aplikasi web**.
 2. Isi:
-   - Deskripsi: `v1.1.0`
+   - Deskripsi: `v1.3.0`
    - Jalankan sebagai: **Saya (a2teknologi.informasi@gmail.com)**
    - Yang memiliki akses: **Siapa saja**
 3. **Deploy** → salin **URL aplikasi web** (berakhiran `/exec`).
-4. Buka URL itu di browser. Harus tampil JSON berisi `"ok":true` dan `"app":"Sistem Manajemen PKM 3A2"`.
+4. Buka URL itu di browser. Harus tampil JSON berisi `"ok":true` dan `"app":"PKM-UNTARA"` dan `"developer":"Fatur Rizky Fahriansyah"`.
 
 > "Siapa saja" diperlukan agar halaman di GitHub Pages bisa memanggil API. Keamanan tetap terjaga: semua aksi internal wajib token sesi, izin diperiksa di server, dan aksi publik dibatasi 30 permintaan per perangkat per 10 menit.
 
@@ -145,7 +173,7 @@ Fungsi editor lain yang tersedia:
 2. Seret **seluruh isi** folder hasil ekstrak (bukan foldernya): `.github`, `backend`, `dist`, `frontend`, `scripts`, `tests`, `package.json`, `.gitignore`, semua berkas `.md`.
    - Folder `.github` tersembunyi: Mac tekan `Cmd+Shift+.` di Finder; Windows aktifkan **View → Hidden items**.
    - Jangan unggah `tests/screenshots` jika ada (tidak dibutuhkan).
-3. Pesan commit: `v1.1.0` → **Commit changes**.
+3. Pesan commit: `v1.3.0` → **Commit changes**.
 4. Periksa di repo bahwa folder `.github/workflows/pages.yml` ikut terunggah. Jika tidak: **Add file → Create new file**, nama `.github/workflows/pages.yml`, tempel isinya, commit.
 
 ### 2.4 Aktifkan Pages
@@ -193,7 +221,8 @@ Lalu:
 2. **Menu → Kepanitiaan → Pengguna → Tambah anggota** untuk setiap panitia: nama, nomor WhatsApp, divisi, jabatan, peran.
    - Kata sandi awal tampil **sekali**. Gunakan tombol **Kirim lewat WhatsApp Anda** (membuka WhatsApp Anda dengan pesan siap kirim) atau salin dan kirim pribadi.
    - Kata sandi awal berlaku 72 jam; setelah itu Admin menekan **Reset sandi**.
-   - Peran: Ketua/Admin, Wakil, Sekretariat, Bendahara, Koordinator Divisi, Anggota, Editor Publikasi. Peran Hari-H diberikan lewat tab **Tugas Hari-H**.
+   - **Role sistem** (centang, boleh lebih dari satu): Admin Sistem, Ketua, Wakil Ketua, Sekretariat, Bendahara, Koordinator Divisi, Anggota, Editor Publikasi. Role Hari-H diberikan lewat tab **Tugas Hari-H**.
+   - **Jabatan kepanitiaan** (Ketua, Wakil Ketua, Sekretaris, Bendahara, Koordinator Divisi, Anggota) hanya mencatat struktur dan tidak memberi hak akses. Jabatan Ketua tidak otomatis menjadi Admin, dan sebaliknya.
 3. **Sertifikat → Logo & tanda tangan**: unggah logo dan gambar tanda tangan (PNG latar transparan paling bagus). Hanya Admin.
 
 ---
@@ -203,7 +232,7 @@ Lalu:
 1. Buka `https://<akun-github>.github.io/pkm3a2/app/` di **Safari** (bukan Chrome; pemasangan ke Layar Utama iPhone hanya lewat Safari).
 2. Masuk dengan akun masing-masing.
 3. Tekan **Bagikan** (kotak dengan panah ke atas) → **Tambah ke Layar Utama** → **Tambah**.
-4. Mulai sekarang buka dari ikon **PKM 3A2** di Layar Utama (layar penuh, tanpa bilah Safari).
+4. Mulai sekarang buka dari ikon **PKM-UNTARA** di Layar Utama (layar penuh, tanpa bilah Safari).
 5. Notifikasi perangkat: **Menu → Akun saya → Aktifkan notifikasi perangkat** → **Izinkan**.
    - Di iPhone, izin notifikasi hanya bisa diberikan dari aplikasi yang sudah dipasang ke Layar Utama (iOS 16.4 ke atas).
 
@@ -296,7 +325,7 @@ Lakukan dengan **data uji** yang jelas bertanda (misalnya nama "UJI …"), lalu 
 - [ ] Struktur: bagan organisasi tampil di aplikasi dan di situs publik (menu Tim pelaksana).
 
 ### 8.3 Administrasi
-- [ ] Surat & perizinan: buat dokumen → **Buat nomor** (format `001/IZN/PKM-3A2/UTR/II/2027`), unggah berkas, ubah status, lihat **Riwayat revisi**.
+- [ ] Surat & perizinan: buat dokumen → **Buat nomor** (format `001/IZN/PKM-UNTARA/3A2/II/2027`), unggah berkas, ubah status, lihat **Riwayat revisi**.
 - [ ] Kontak mitra: tambah kontak sekolah.
 
 ### 8.4 Keuangan
@@ -379,7 +408,7 @@ Lakukan dengan **data uji** yang jelas bertanda (misalnya nama "UJI …"), lalu 
 **Backup otomatis**: setiap hari 01.00 WIB, salinan spreadsheet disimpan di folder Backup (14 terbaru; yang lama masuk Sampah dan bisa dipulihkan 30 hari). Riwayat versi Google Sheets (File → Riwayat versi) juga tersedia.
 
 **Memulihkan dari backup:**
-1. Di Drive, buka folder **PKM 3A2 - Sistem → Backup**, pilih salinan → **Buat salinan** → beri nama `PKM 3A2 - Database (pulih)`.
+1. Di Drive, buka folder sistem (**PKM-UNTARA - Sistem**, atau **PKM 3A2 - Sistem** untuk instalasi lama) **→ Backup**, pilih salinan → **Buat salinan** → beri nama `PKM-UNTARA - Database (pulih)`.
 2. Buka salinan itu, salin ID dari URL (`/d/<ID>/edit`).
 3. Apps Script → Properti skrip → ubah `SPREADSHEET_ID` menjadi ID tersebut.
 4. Jalankan `cekStatus` lalu buka aplikasi.
@@ -422,5 +451,5 @@ Lakukan dengan **data uji** yang jelas bertanda (misalnya nama "UJI …"), lalu 
 1. Minimal **dua** pemegang akses akun Google proyek (Ketua + Sekretaris/Bendahara), verifikasi 2 langkah aktif.
 2. Setelah kegiatan: Final-kan laporan (Laporan → Riwayat), unduh PDF/DOCX untuk diserahkan ke dosen pengampu.
 3. Tutup formulir evaluasi; nonaktifkan akun panitia yang tidak diperlukan lagi.
-4. Arsip: unduh folder **PKM 3A2 - Sistem** dari Drive (klik kanan → Download) sebagai cadangan offline.
+4. Arsip: unduh folder sistem dari Drive (klik kanan → Download) sebagai cadangan offline.
 5. Data peserta (nama, kelas, jurusan) hanya dipakai untuk kegiatan ini; hapus atau anonimkan sesuai kesepakatan dengan sekolah.

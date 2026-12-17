@@ -27,3 +27,13 @@ Mengikuti Dokumen Induk bagian 16. Semua tahap pembangunan sudah dikodekan (v1.0
 - Impor daftar peserta dari Excel sekolah (opsional, bila sekolah memberi data).
 - Halaman statistik publik setelah kegiatan (jumlah peserta per kelas, tanpa nama).
 - Mode kios evaluasi dengan pengatur waktu otomatis kembali ke awal.
+
+## Pembaruan v1.2.0 (18 Desember 2026)
+
+Selesai: identitas PKM-UNTARA, design system, dashboard dan situs publik baru, batas laju global, peringatan kunci soal game, Tugas saya, Mode Hari-H, atribusi pengembang, dan halaman Tentang sistem.
+
+Rencana berikutnya mengikuti `AUDIT_DAN_REKOMENDASI.md` bagian 4:
+1. Sebelum Hari-H: deploy, Uji Sistem di Google dan iPhone, uji beban game dengan 30–50 HP saat gladi.
+2. v1.2.1 (kecil): cache `quiz.practice`, ekspor CSV peserta per meja.
+3. Setelah MPWA terhubung: pengingat tenggat per tugas H-1.
+4. Masa depan: riwayat perubahan rundown, push notification sungguhan (butuh server push), multi-kegiatan, basis data realtime.

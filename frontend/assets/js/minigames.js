@@ -1,3 +1,8 @@
+/*!
+ * PKM-UNTARA Management System — Copyright (c) 2026 Fatur Rizky Fahriansyah. All rights reserved.
+ * Proprietary software, see LICENSE. No reproduction, redistribution, commercial exploitation, or claim of
+ * authorship without prior written permission, except as otherwise permitted by applicable law.
+ */
 /**
  * minigames.js — Permainan latihan mandiri di situs publik (gaya Wordwall), dari bank soal Latihan.
  * Semua berjalan di HP (tanpa memanggil server setelah soal dimuat), jadi ringan untuk banyak pemain.

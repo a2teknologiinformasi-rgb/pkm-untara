@@ -1,3 +1,8 @@
+/*!
+ * PKM-UNTARA Management System — Copyright (c) 2026 Fatur Rizky Fahriansyah. All rights reserved.
+ * Proprietary software, see LICENSE. No reproduction, redistribution, commercial exploitation, or claim of
+ * authorship without prior written permission, except as otherwise permitted by applicable law.
+ */
 /**
  * Simulasi layanan Google Apps Script untuk menguji backend di Node.js.
  * Ini BUKAN pengganti uji di Google sungguhan: kuota, kecepatan, dan

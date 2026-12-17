@@ -1,64 +1,120 @@
+/*!
+ * PKM-UNTARA Management System — Copyright (c) 2026 Fatur Rizky Fahriansyah. All rights reserved.
+ * Proprietary software, see LICENSE. No reproduction, redistribution, commercial exploitation, or claim of
+ * authorship without prior written permission, except as otherwise permitted by applicable law.
+ */
 /**
- * Beranda/dashboard: ringkasan kegiatan, kesiapan H-14/H-7/H-1, tugas, agenda, keuangan, perizinan, aktivitas.
- * Semua angka dari server (dashboard.summary).
+ * Beranda/dashboard PKM-UNTARA: sapaan, kesiapan H-14/H-7/H-1, statistik, tugas saya, tugas prioritas,
+ * agenda, keuangan, perizinan, aktivitas. Semua angka dari server (dashboard.summary); tidak ada angka karangan.
  */
 import { api } from '../api.js';
-import { esc, badge, bars, money, dateTime, longDate, shortDate } from '../ui.js';
+import { esc, badge, bars, money, dateTime, longDate, shortDate, icon, countUp, identityLine } from '../ui.js';
+
+const todayLabel = () => new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date());
+
+function ring(skor) {
+  const v = Math.max(0, Math.min(100, Number(skor) || 0));
+  return `<div class="ring-wrap" role="img" aria-label="Skor kesiapan ${v} persen">
+    <svg viewBox="0 0 120 120" class="ring-svg" aria-hidden="true">
+      <circle cx="60" cy="60" r="50" class="ring-bg" pathLength="100"/>
+      ${v > 0 ? `<circle cx="60" cy="60" r="50" class="ring-fg" pathLength="100" stroke-dasharray="${v} 100" transform="rotate(-90 60 60)"/>` : ''}
+    </svg>
+    <div class="ring-text"><strong data-count="${v}" data-fmt="pct">${v}%</strong><small>kesiapan</small></div></div>`;
+}
+
+function stat(tone, ico, num, label, { count, fmt, href } = {}) {
+  const tag = href ? 'a' : 'div';
+  return `<${tag} class="stat tone-${tone}${href ? ' lift' : ''}"${href ? ` href="${href}"` : ''}>
+    <span class="stat-ico">${icon(ico)}</span>
+    <div class="num"${count !== undefined ? ` data-count="${count}"${fmt ? ` data-fmt="${fmt}"` : ''}` : ''}>${esc(num)}</div>
+    <div class="lbl">${esc(label)}</div></${tag}>`;
+}
+
+const card = (title, ico, body, more = '') =>
+  `<section class="card dash-card"><header class="card-head"><span class="card-ico">${icon(ico)}</span><h2>${esc(title)}</h2>${more}</header>${body}</section>`;
 
 export async function beranda(main, ctx) {
-  main.innerHTML = '<div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div>';
+  main.innerHTML = '<div class="skeleton hero-skel"></div><div class="stat-grid"><div class="skeleton tall"></div><div class="skeleton tall"></div><div class="skeleton tall"></div><div class="skeleton tall"></div></div>';
   const d = await api('dashboard.summary');
   const u = ctx.user;
   const k = d.kegiatan;
   const ks = d.kesiapan;
-  const hLabel = ks.hariMenuju === null ? 'Tanggal belum ditetapkan' : ks.hariMenuju > 0 ? `H-${ks.hariMenuju}` : ks.hariMenuju === 0 ? 'Hari-H' : `H+${-ks.hariMenuju}`;
+  const h = ks.hariMenuju;
+  const hLabel = h === null ? 'Tanggal belum ditetapkan' : h > 0 ? `H-${h}` : h === 0 ? 'Hari-H' : `H+${-h}`;
+  const quick = [
+    ctx.can('peserta', ['K']) && ['#/registrasi', 'userplus', 'Registrasi peserta'],
+    ctx.can('tugas', ['K', 'D', 'S', 'A', 'L']) && ['#/tugas', 'tasks', 'Tugas'],
+    (ctx.can('materi', ['K']) || ctx.can('rundown', ['K']) || ctx.can('evaluasi', ['K'])) && ['#/game', 'game', 'Game & undian'],
+    ctx.can('keuangan', ['K', 'D', 'S', 'A', 'L']) && ['#/keuangan', 'wallet', 'Keuangan']
+  ].filter(Boolean).slice(0, 3);
+  const tl = d.tugas ? d.tugas.terlambat.length : 0;
+
   main.innerHTML = `
-    <div class="page-head"><div><h1>Halo, ${esc(u.nama)}</h1>
-      <p class="muted">${esc((u.roles || []).map((r) => r.nama).join(', ') || 'Belum ada peran')}${u.jabatan ? ' · ' + esc(u.jabatan) : ''}</p></div></div>
+    <section class="dash-hero">
+      <div class="dash-hero-main">
+        <p class="eyebrow">${icon('calendar')}${esc(todayLabel())}</p>
+        <h1>Halo, ${esc(u.nama)}</h1>
+        <p class="hero-sub">${esc(identityLine(u))}</p>
+        <div class="hero-chips">
+          <span class="chip-h ${h === 0 ? 'is-hari' : ''}">${icon('clock')}${esc(hLabel)}</span>
+          ${ks.checkpoint && h !== 0 ? `<span class="chip-h soft">${esc(ks.checkpoint)}</span>` : ''}
+          ${tl ? `<a class="chip-h warn" href="#/tugas">${icon('alert')}${tl} tugas terlambat</a>` : ''}
+        </div>
+        ${quick.length ? `<div class="hero-actions">${quick.map(([href, ico, l], i) => `<a class="btn ${i === 0 ? 'accent' : 'glass'} small" href="${href}">${icon(ico)}${esc(l)}</a>`).join('')}</div>` : ''}
+      </div>
+      ${ring(ks.skor)}
+    </section>
+
+    ${h === 0 ? `<div class="harih-banner">${icon('sparkle')}<div><strong>Mode Hari-H</strong><span>Akses cepat petugas lapangan.</span></div>
+      <div class="harih-links"><a href="#/registrasi">Registrasi</a><a href="#/konsumsi">Konsumsi</a><a href="#/rundown">Rundown</a><a href="#/game">Game</a></div></div>` : ''}
 
     <div class="stat-grid">
-      <div class="stat"><div class="num">${esc(hLabel)}</div><div class="lbl">${esc(ks.checkpoint || 'Menunggu tanggal')}</div></div>
-      <div class="stat"><div class="num">${ks.skor}%</div><div class="lbl">Skor kesiapan</div></div>
-      ${d.tugas ? `<div class="stat"><div class="num">${d.tugas.progres}%</div><div class="lbl">Tugas selesai (${d.tugas.selesai}/${d.tugas.total})</div></div>` : ''}
-      <div class="stat"><div class="num">${d.panitia.aktif}</div><div class="lbl">Panitia aktif · ${d.panitia.divisi} divisi</div></div>
-      ${d.pesertaHadir !== undefined ? `<div class="stat"><div class="num">${d.pesertaHadir}</div><div class="lbl">Peserta hadir</div></div>` : ''}
-      ${d.keuangan ? `<div class="stat"><div class="num">${esc(money(d.keuangan.saldo))}</div><div class="lbl">Saldo resmi</div></div>` : ''}
+      ${d.tugas ? stat('blue', 'tasks', d.tugas.progres + '%', `Tugas selesai (${d.tugas.selesai}/${d.tugas.total})`, { count: d.tugas.progres, fmt: 'pct', href: '#/tugas' }) : ''}
+      ${stat('orange', 'users', d.panitia.aktif, `Panitia aktif · ${d.panitia.divisi} divisi`, { count: d.panitia.aktif })}
+      ${d.pesertaHadir !== undefined ? stat('green', 'idcard', d.pesertaHadir, 'Peserta hadir', { count: d.pesertaHadir, href: '#/peserta' }) : ''}
+      ${d.keuangan ? stat('navy', 'wallet', money(d.keuangan.saldo), 'Saldo resmi', { count: d.keuangan.saldo, fmt: 'money', href: '#/keuangan' }) : ''}
     </div>
 
-    <div class="grid two">
-      <section class="card"><h2>Kegiatan</h2><dl class="kv">
+    <div class="dash-grid">
+      ${card('Tugas saya', 'tasks', (d.tugasSaya || []).length
+        ? `<ul class="list task-list">${d.tugasSaya.map((t) => `<li class="list-item"><div class="row"><span class="title">${esc(t.judul)}</span>${badge(t.terlambat ? 'Terlambat' : t.status)}</div>
+            <div class="meta">${t.tenggat ? `${icon('clock')}Tenggat ${esc(shortDate(t.tenggat))}` : 'Tanpa tenggat'}${t.prioritas === 'Tinggi' ? ' · <span class="prio">Prioritas tinggi</span>' : ''}</div></li>`).join('')}</ul>`
+        : `<div class="empty small">${icon('check')}<div>Tidak ada tugas aktif atas nama Anda.</div></div>`,
+        '<a class="card-more" href="#/tugas">Semua</a>')}
+
+      ${card('Kesiapan kegiatan', 'target', `${bars(ks.komponen.map((c) => ({ label: c.label, value: c.skor, note: c.detail })), { max: 100, format: (v) => v + '%' })}
+        <p class="small muted mt-8 mb-0">Titik cek H-14, H-7, H-1. Dihitung dari data tugas, izin, iuran, rundown, perlengkapan, konsumsi, dan materi.</p>`)}
+
+      ${d.tugas ? card('Tugas prioritas', 'alert', `
+        ${d.tugas.terlambat.length ? `<h3 class="sub danger-t">Terlambat</h3><ul class="list">${d.tugas.terlambat.map((t) => `<li class="list-item"><div class="row"><span>${esc(t.judul)}</span>${badge('Terlambat')}</div><div class="meta">${esc(t.pic || 'Tanpa PIC')} · tenggat ${esc(shortDate(t.tenggat))}</div></li>`).join('')}</ul>` : ''}
+        ${d.tugas.mendekatiTenggat.length ? `<h3 class="sub">Tenggat 3 hari ke depan</h3><ul class="list">${d.tugas.mendekatiTenggat.map((t) => `<li class="list-item"><div class="row"><span>${esc(t.judul)}</span>${badge(t.status)}</div><div class="meta">${esc(t.pic || 'Tanpa PIC')} · ${esc(shortDate(t.tenggat))}</div></li>`).join('')}</ul>` : ''}
+        ${!d.tugas.terlambat.length && !d.tugas.mendekatiTenggat.length ? `<div class="empty small">${icon('check')}<div>Tidak ada tugas terlambat atau mendekati tenggat.</div></div>` : ''}`,
+        '<a class="card-more" href="#/tugas">Buka</a>') : ''}
+
+      ${card('Agenda terdekat', 'calendar', `<ul class="list timeline">${d.agenda.map((a) => `<li class="list-item"><div class="row"><span class="title">${esc(a.judul)}</span><span class="badge info">${esc(a.jenis)}</span></div><div class="meta">${esc(dateTime(a.mulai))}${a.lokasi ? ' · ' + esc(a.lokasi) : ''}</div></li>`).join('') || `<li class="empty small">${icon('calendar')}<div>Belum ada agenda mendatang.</div></li>`}</ul>`,
+        '<a class="card-more" href="#/agenda">Kalender</a>')}
+
+      ${d.tugas ? card('Progres per divisi', 'org', bars(d.tugas.perDivisi.map((x) => ({ label: x.divisi, value: x.total ? Math.round(x.selesai * 100 / x.total) : 0, note: `${x.selesai}/${x.total}` })), { max: 100, format: (v) => v + '%', empty: 'Belum ada tugas per divisi.' })) : ''}
+
+      ${card('Kegiatan', 'school', `<dl class="kv">
         <dt>Judul</dt><dd>${k.judul ? esc(k.judul) : badge('Belum ditetapkan')}</dd>
         <dt>Tema</dt><dd>${k.tema ? esc(k.tema) : badge('Belum ditetapkan')}</dd>
         <dt>Tanggal</dt><dd>${k.tanggal ? esc(longDate(k.tanggal)) : badge('Belum ditetapkan')}</dd>
-        <dt>Mitra</dt><dd>${esc(k.mitra || '–')}</dd><dt>Lokasi</dt><dd>${esc(k.lokasi || '–')}</dd></dl>
-        ${ctx.can('pengaturan', ['K']) ? '<p class="mt-16 mb-0"><a href="#/pengaturan">Ubah di Pengaturan</a></p>' : ''}</section>
+        <dt>Mitra</dt><dd>${esc(k.mitra || '–')}</dd><dt>Lokasi</dt><dd>${esc(k.lokasi || '–')}</dd></dl>`,
+        ctx.can('pengaturan', ['K']) ? '<a class="card-more" href="#/pengaturan">Ubah</a>' : '')}
 
-      <section class="card"><h2>Kesiapan kegiatan</h2>
-        ${bars(ks.komponen.map((c) => ({ label: c.label, value: c.skor, note: c.detail })), { max: 100, format: (v) => v + '%' })}
-        <p class="small muted mt-8 mb-0">Titik cek: H-14, H-7, H-1. Skor dihitung dari data tugas, izin, iuran, rundown, perlengkapan, konsumsi, dan materi.</p></section>
-
-      ${d.tugas ? `<section class="card"><h2>Tugas perlu perhatian</h2>
-        ${d.tugas.terlambat.length ? `<h3 class="small">Terlambat</h3><ul class="list">${d.tugas.terlambat.map((t) => `<li class="list-item"><div class="row"><span>${esc(t.judul)}</span>${badge('Terlambat')}</div><div class="meta">${esc(t.pic || 'Tanpa PIC')} · tenggat ${esc(shortDate(t.tenggat))}</div></li>`).join('')}</ul>` : ''}
-        ${d.tugas.mendekatiTenggat.length ? `<h3 class="small mt-8">Tenggat 3 hari ke depan</h3><ul class="list">${d.tugas.mendekatiTenggat.map((t) => `<li class="list-item"><div class="row"><span>${esc(t.judul)}</span>${badge(t.status)}</div><div class="meta">${esc(t.pic || 'Tanpa PIC')} · ${esc(shortDate(t.tenggat))}</div></li>`).join('')}</ul>` : ''}
-        ${!d.tugas.terlambat.length && !d.tugas.mendekatiTenggat.length ? '<p class="muted mb-0">Tidak ada tugas terlambat atau mendekati tenggat.</p>' : ''}
-        <p class="mt-8 mb-0"><a href="#/tugas">Buka semua tugas</a></p></section>
-      <section class="card"><h2>Progres per divisi</h2>${bars(d.tugas.perDivisi.map((x) => ({ label: x.divisi, value: x.total ? Math.round(x.selesai * 100 / x.total) : 0, note: `${x.selesai}/${x.total}` })), { max: 100, format: (v) => v + '%', empty: 'Belum ada tugas per divisi.' })}</section>` : ''}
-
-      <section class="card"><h2>Agenda terdekat</h2>
-        <ul class="list">${d.agenda.map((a) => `<li class="list-item"><div class="row"><span class="title">${esc(a.judul)}</span><span class="badge info">${esc(a.jenis)}</span></div><div class="meta">${esc(dateTime(a.mulai))}${a.lokasi ? ' · ' + esc(a.lokasi) : ''}</div></li>`).join('') || '<li class="empty">Belum ada agenda mendatang.</li>'}</ul>
-        <p class="mt-8 mb-0"><a href="#/agenda">Kalender agenda</a></p></section>
-
-      <section class="card"><h2>Perizinan</h2>
-        <ul class="list">${d.perizinan.map((p) => `<li class="list-item"><div class="row"><span>${esc(p.nama)}</span>${badge(p.status)}</div>${p.tanggal ? `<div class="meta">${esc(shortDate(p.tanggal))}</div>` : ''}</li>`).join('') || '<li class="empty">Belum ada surat permohonan izin.</li>'}</ul></section>
-
-      ${d.keuangan ? `<section class="card"><h2>Keuangan</h2><dl class="kv">
+      ${d.keuangan ? card('Keuangan', 'wallet', `<div class="money-hl"><small>Saldo resmi</small><strong>${esc(money(d.keuangan.saldo))}</strong></div><dl class="kv">
         <dt>Pemasukan</dt><dd>${esc(money(d.keuangan.pemasukan))}</dd><dt>Pengeluaran dibayar</dt><dd>${esc(money(d.keuangan.pengeluaran))}</dd>
-        <dt>Saldo resmi</dt><dd><strong>${esc(money(d.keuangan.saldo))}</strong></dd><dt>Komitmen</dt><dd>${esc(money(d.keuangan.komitmen))}</dd>
+        <dt>Komitmen</dt><dd>${esc(money(d.keuangan.komitmen))}</dd>
         <dt>Iuran lunas</dt><dd>${d.keuangan.lunas} dari ${d.keuangan.wajib} · tunggakan ${esc(money(d.keuangan.tunggakan))}</dd>
-        <dt>Menunggu persetujuan</dt><dd>${d.keuangan.menunggu} pengajuan</dd></dl><p class="mt-8 mb-0"><a href="#/keuangan">Detail keuangan</a></p></section>` : ''}
+        <dt>Menunggu persetujuan</dt><dd>${d.keuangan.menunggu ? `<span class="badge warn">${d.keuangan.menunggu} pengajuan</span>` : '0 pengajuan'}</dd></dl>`,
+        '<a class="card-more" href="#/keuangan">Detail</a>') : ''}
 
-      ${d.iuranSaya ? `<section class="card"><h2>Iuran saya</h2><dl class="kv"><dt>Status</dt><dd>${badge(d.iuranSaya.status)}</dd><dt>Sisa</dt><dd>${esc(money(d.iuranSaya.sisa))}</dd></dl></section>` : ''}
+      ${card('Perizinan', 'file', `<ul class="list">${d.perizinan.map((p) => `<li class="list-item"><div class="row"><span>${esc(p.nama)}</span>${badge(p.status)}</div>${p.tanggal ? `<div class="meta">${esc(shortDate(p.tanggal))}</div>` : ''}</li>`).join('') || `<li class="empty small">${icon('file')}<div>Belum ada surat permohonan izin.</div></li>`}</ul>`)}
 
-      ${d.aktivitas ? `<section class="card"><h2>Aktivitas terbaru</h2><ul class="list">${d.aktivitas.map((a) => `<li class="list-item"><div class="row"><span class="small">${esc(a.aksi.replace(/_/g, ' '))}</span><span class="meta">${esc(dateTime(a.waktu))}</span></div><div class="meta">${esc(a.nama || 'Sistem')}${a.ringkasan ? ' · ' + esc(a.ringkasan) : ''}</div></li>`).join('')}</ul></section>` : ''}
+      ${d.iuranSaya ? card('Iuran saya', 'wallet', `<dl class="kv"><dt>Status</dt><dd>${badge(d.iuranSaya.status)}</dd><dt>Sisa</dt><dd>${esc(money(d.iuranSaya.sisa))}</dd></dl>`) : ''}
+
+      ${d.aktivitas ? card('Aktivitas terbaru', 'activity', `<ul class="list feed">${d.aktivitas.map((a) => `<li class="list-item"><div class="row"><span class="small strong">${esc(a.aksi.replace(/_/g, ' '))}</span><span class="meta">${esc(dateTime(a.waktu))}</span></div><div class="meta">${esc(a.nama || 'Sistem')}${a.ringkasan ? ' · ' + esc(a.ringkasan) : ''}</div></li>`).join('') || '<li class="empty small">Belum ada aktivitas.</li>'}</ul>`) : ''}
     </div>`;
+  countUp(main);
 }

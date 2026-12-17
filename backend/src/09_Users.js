@@ -1,5 +1,5 @@
 /**
- * 09_Users.js — Manajemen akun panitia oleh Ketua/Admin.
+ * 09_Users.js — Manajemen akun panitia oleh Admin sistem. Role sistem (hak akses) terpisah dari jabatan kepanitiaan.
  * Tidak ada pendaftaran publik. Kata sandi awal hanya ditampilkan sekali.
  */
 
@@ -17,10 +17,10 @@ var Users = {
     var assignments = Db.all('RoleAssignments');
     return Db.all('Users').map(function (u) {
       var m = members[u.member_id] || {};
-      var userRoles = assignments.filter(function (a) { return a.member_id === u.member_id; }).map(function (a) {
+      var userRoles = Perm.sortRoles(assignments.filter(function (a) { return a.member_id === u.member_id; }).map(function (a) {
         var r = roles[a.role_id];
-        return r ? { assignment_id: a.id, kode: r.kode, nama: r.nama, berlaku_sampai: a.berlaku_sampai } : null;
-      }).filter(Boolean);
+        return r ? { assignment_id: a.id, kode: r.kode, nama: r.nama, sementara: !!r.sementara, berlaku_sampai: a.berlaku_sampai } : null;
+      }).filter(Boolean));
       return {
         id: u.id,
         member_id: u.member_id,
@@ -67,8 +67,7 @@ var Users = {
     var nama = Util.requireText(data.nama, 'Nama', 120);
     var phone = Util.normalizePhone(data.phone);
     if (Auth.findUserByPhone(phone)) throw new AppError('CONFLICT', 'Nomor telepon sudah dipakai akun lain.');
-    var role = Perm.roleByKode(data.role_kode || 'anggota');
-    if (!role) throw new AppError('BAD_REQUEST', 'Peran tidak ditemukan.');
+    var roles = Users.parseRoles(data);
     var divisionId = Users.validateDivision(data.division_id);
     var actorId = actor && actor.user ? actor.user.id : 'setup';
 
@@ -85,8 +84,9 @@ var Users = {
     var userObj = { member_id: member.id, phone_e164: phone, nomor_akun: 'PKM-' + Util.pad(nomor, 3), status: 'aktif' };
     Object.keys(tp.fields).forEach(function (k) { userObj[k] = tp.fields[k]; });
     var user = Db.insert('Users', userObj, actorId);
-    Db.insert('RoleAssignments', { member_id: member.id, role_id: role.id, division_id: divisionId }, actorId);
-    Audit.log(actor, 'pengguna_dibuat', 'Users', user.id, user.nomor_akun + ' ' + nama + ' (' + role.kode + ')');
+    roles.forEach(function (role) { Db.insert('RoleAssignments', { member_id: member.id, role_id: role.id, division_id: divisionId }, actorId); });
+    Audit.log(actor, 'pengguna_dibuat', 'Users', user.id, user.nomor_akun + ' ' + nama + ' · role: ' + roles.map(function (r) { return r.nama; }).join(' + ') +
+      (member.jabatan ? ' · jabatan: ' + member.jabatan : ''));
     return { user: user, member: member, tempPassword: tp.temp };
   },
 
@@ -110,6 +110,7 @@ var Users = {
     if (data.nama !== undefined) patch.nama = Util.requireText(data.nama, 'Nama', 120);
     if (data.nim !== undefined) patch.nim = Util.cleanText(data.nim, 30);
     if (data.jabatan !== undefined) patch.jabatan = Util.cleanText(data.jabatan, 80);
+    var before = { nama: member.nama, jabatan: member.jabatan || '' };
     if (data.division_id !== undefined) patch.division_id = Users.validateDivision(data.division_id);
     if (data.phone !== undefined) {
       var phone = Util.normalizePhone(data.phone);
@@ -121,25 +122,73 @@ var Users = {
       }
     }
     if (Object.keys(patch).length) Db.update('Members', member.id, patch, ctx.user.id);
-    if (data.role_kode) Users.setMainRole(ctx, member.id, data.role_kode, patch.division_id !== undefined ? patch.division_id : member.division_id);
+    var roleChange = (data.role_kodes || data.role_kode) ? Users.setRoles(ctx, member.id, Users.parseRoles(data), patch.division_id !== undefined ? patch.division_id : member.division_id) : null;
     Auth.invalidatePerms(member.id);
-    Audit.log(ctx, 'pengguna_diubah', 'Users', user.id, user.nomor_akun + ': ' + Object.keys(patch).concat(data.role_kode ? ['peran'] : []).join(', '));
+    var notes = Object.keys(patch).filter(function (k) { return k !== 'nama' && k !== 'jabatan'; });
+    if (patch.nama !== undefined && patch.nama !== before.nama) notes.push('nama: ' + before.nama + ' → ' + patch.nama);
+    if (patch.jabatan !== undefined && patch.jabatan !== before.jabatan) notes.push('jabatan: ' + (before.jabatan || '-') + ' → ' + (patch.jabatan || '-'));
+    if (roleChange && roleChange.changed) notes.push('role sistem: ' + roleChange.before + ' → ' + roleChange.after);
+    Audit.log(ctx, 'pengguna_diubah', 'Users', user.id, user.nomor_akun + ': ' + (notes.join('; ') || 'tanpa perubahan'));
     return { updated: true };
   },
 
-  /** Ganti peran utama (non-sementara) seorang anggota. */
-  setMainRole: function (ctx, memberId, roleKode, divisionId) {
-    var role = Perm.roleByKode(roleKode);
-    if (!role) throw new AppError('BAD_REQUEST', 'Peran tidak ditemukan.');
+  /** Daftar role sistem (non-sementara) dari data.role_kodes (array) atau data.role_kode (lama). Minimal satu. */
+  parseRoles: function (data) {
+    var kodes = Array.isArray(data.role_kodes) ? data.role_kodes : [data.role_kode || 'anggota'];
+    var seen = {};
+    var roles = kodes.map(function (k) { return String(k || '').trim(); }).filter(function (k) { if (!k || seen[k]) return false; seen[k] = true; return true; })
+      .map(function (k) {
+        var r = Perm.roleByKode(k);
+        if (!r) throw new AppError('BAD_REQUEST', 'Role tidak ditemukan: ' + k);
+        if (r.sementara) throw new AppError('BAD_REQUEST', 'Role Hari-H diberikan lewat menu Tugas Hari-H, bukan di sini.');
+        return r;
+      });
+    if (!roles.length) throw new AppError('BAD_REQUEST', 'Pilih minimal satu role sistem.');
+    return roles;
+  },
+
+  /**
+   * Tetapkan role sistem (non-sementara) seorang anggota. Role Hari-H tidak disentuh.
+   * Pengaman: Admin terakhir tidak bisa dicabut, dan Admin tidak bisa mencabut role Admin dari akunnya sendiri.
+   */
+  setRoles: function (ctx, memberId, roles, divisionId) {
     var roleById = {};
     Db.all('Roles').forEach(function (r) { roleById[r.id] = r; });
     var current = Db.where('RoleAssignments', function (a) {
       return a.member_id === memberId && roleById[a.role_id] && !roleById[a.role_id].sementara;
     });
-    var wasAdmin = current.some(function (a) { return roleById[a.role_id].kode === 'admin'; });
-    if (wasAdmin && roleKode !== 'admin') Users.ensureNotLastAdmin(memberId);
-    current.forEach(function (a) { Db.softDelete('RoleAssignments', a.id, ctx.user.id); });
-    Db.insert('RoleAssignments', { member_id: memberId, role_id: role.id, division_id: divisionId || '' }, ctx.user.id);
+    var names = function (list) { return Perm.sortRoles(list).map(function (r) { return r.nama; }).join(' + ') || '-'; };
+    var beforeRoles = current.map(function (a) { return roleById[a.role_id]; });
+    var wasAdmin = beforeRoles.some(function (r) { return r.kode === 'admin'; });
+    var willAdmin = roles.some(function (r) { return r.kode === 'admin'; });
+    if (wasAdmin && !willAdmin) {
+      if (ctx && ctx.member && ctx.member.id === memberId) throw new AppError('CONFLICT', 'Anda tidak bisa mencabut role Admin dari akun sendiri. Minta Admin lain melakukannya.');
+      Users.ensureNotLastAdmin(memberId);
+    }
+    var keyOf = function (list) { return list.map(function (r) { return r.kode; }).sort().join(','); };
+    var changed = keyOf(beforeRoles) !== keyOf(roles);
+    var actor = ctx && ctx.user ? ctx.user.id : 'setup';
+    if (changed) {
+      var keep = {};
+      roles.forEach(function (r) { keep[r.id] = true; });
+      current.forEach(function (a) { if (!keep[a.role_id]) Db.softDelete('RoleAssignments', a.id, actor); });
+      var have = {};
+      current.forEach(function (a) { have[a.role_id] = true; });
+      roles.forEach(function (r) { if (!have[r.id]) Db.insert('RoleAssignments', { member_id: memberId, role_id: r.id, division_id: divisionId || '' }, actor); });
+    }
+    return { changed: changed, before: names(beforeRoles), after: names(roles) };
+  },
+
+  /** Ubah jabatan kepanitiaan saja (Ketua/Sekretariat lewat izin struktur K). Tidak mengubah role sistem. */
+  setJabatan: function (ctx, data) {
+    var member = Db.byId('Members', data.member_id);
+    if (!member) throw new AppError('NOT_FOUND', 'Anggota tidak ditemukan.');
+    var jab = Util.cleanText(data.jabatan, 80);
+    if (jab === (member.jabatan || '')) return { updated: false };
+    Db.update('Members', member.id, { jabatan: jab }, ctx.user.id);
+    Audit.log(ctx, 'jabatan_diubah', 'Members', member.id, member.nama + ': ' + (member.jabatan || '-') + ' → ' + (jab || '-'));
+    try { CacheService.getScriptCache().remove('public_content'); } catch (e) { /* abaikan */ }
+    return { updated: true };
   },
 
   adminMemberIds: function () {

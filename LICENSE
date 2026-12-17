@@ -1,0 +1,56 @@
+PKM-UNTARA Management System
+(PKM-UNTARA — Sistem Manajemen Pengabdian Kepada Masyarakat, Universitas Tangerang Raya)
+
+Copyright (c) 2026 Fatur Rizky Fahriansyah. All rights reserved.
+
+Developed & Designed by Fatur Rizky Fahriansyah
+(System Designer, Developer & Project Creator)
+
+PROPRIETARY LICENSE — ALL RIGHTS RESERVED
+
+This software, including its source code, compiled/bundled files (such as dist/Code.gs),
+user interface design, visual layout, documentation, and accompanying materials
+(together, the "Software"), is proprietary and is NOT released under an open-source license.
+
+No permission is granted to reproduce, redistribute, commercially exploit, or claim
+authorship of this project without prior written permission from the copyright holder,
+except as otherwise permitted by applicable law.
+
+Without such written permission, you may not:
+  1. copy, reproduce, or publish the Software or any substantial part of it;
+  2. distribute, sublicense, sell, rent, or otherwise make the Software available to third parties;
+  3. use the Software, or any work derived from it, for commercial purposes;
+  4. remove, alter, or obscure any copyright notice, author attribution, or this license; or
+  5. present the Software, or any work derived from it, as the work of anyone other than the
+     copyright holder.
+
+Persons who have been given access to the Software for the purpose of operating the
+PKM-UNTARA activity (for example, members of the organizing committee acting under the
+copyright holder's direction) may use it only for that purpose and only for as long as that
+access is granted. Such access does not transfer ownership or grant any further rights.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED. IN NO EVENT
+SHALL THE COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES, OR OTHER LIABILITY ARISING FROM,
+OUT OF, OR IN CONNECTION WITH THE SOFTWARE OR ITS USE.
+
+Requests for permission: contact the copyright holder, Fatur Rizky Fahriansyah.
+
+-------------------------------------------------------------------------------------------
+THIRD-PARTY COMPONENTS
+-------------------------------------------------------------------------------------------
+This license applies only to the original work of the copyright holder. Third-party
+components included in this repository remain under their own licenses, which are not
+changed by this notice:
+
+  - pdf-lib (frontend/assets/vendor/pdf-lib.esm.min.js) — MIT License,
+    Copyright (c) 2019 Andrew Dillon; bundled code also contains portions under the
+    Apache License 2.0 (Copyright (c) Microsoft Corporation) and other notices preserved
+    inside the file.
+  - QRCode for JavaScript (frontend/assets/vendor/qrcode.js) — MIT License,
+    Copyright (c) 2009 Kazuhiko Arase. "QR Code" is a registered trademark of
+    DENSO WAVE INCORPORATED.
+  - Google Apps Script, Google Sheets, Google Drive, Google Docs, and GitHub Pages are
+    services of their respective providers and are used under those providers' terms.
+
+The PKM-UNTARA logo and the Universitas Tangerang Raya name and emblem shown in the
+Software are identity marks of their respective owners and are not licensed by this notice.

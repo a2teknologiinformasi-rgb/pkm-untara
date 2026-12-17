@@ -1,8 +1,13 @@
+/*!
+ * PKM-UNTARA Management System — Copyright (c) 2026 Fatur Rizky Fahriansyah. All rights reserved.
+ * Proprietary software, see LICENSE. No reproduction, redistribution, commercial exploitation, or claim of
+ * authorship without prior written permission, except as otherwise permitted by applicable law.
+ */
 /**
  * Sistem: pengguna & peran Hari-H, pengaturan, audit log, akun saya (termasuk notifikasi perangkat).
  */
 import { api, apiUrl, setApiUrl } from '../api.js';
-import { esc, $, $$, toast, busy, openDialog, confirmDialog, errorText, dateTime, phoneDisplay, copyText, tabs, toLocalInput, showMsg } from '../ui.js';
+import { esc, $, $$, toast, busy, openDialog, confirmDialog, errorText, dateTime, phoneDisplay, copyText, tabs, toLocalInput, showMsg, roleLabel, jabatanLabel, JABATAN_STANDAR } from '../ui.js';
 import { getRefs } from '../crud.js';
 import { enableDeviceNotifications, notificationSupport, isIOS, isStandalone } from '../pwa.js';
 
@@ -54,11 +59,12 @@ async function duty(box, ctx) {
 
 async function akunPanitia(main, ctx) {
   const canManage = ctx.can('pengguna', ['K']);
+  const canJabatan = !canManage && ctx.can('struktur', ['K']);
   main.innerHTML = '<div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div>';
   let [users, roles, divs] = await Promise.all([api('users.list'), api('roles.list'), getRefs(true).then((r) => r.divisions)]);
   const mainRoles = roles.filter((r) => !r.sementara);
   main.innerHTML = `
-    <div class="page-head"><div><h1>Pengguna</h1><p class="muted small">Akun panitia dibuat oleh Ketua/Admin. Tidak ada pendaftaran publik.</p></div>
+    <div class="page-head"><div><h1>Pengguna</h1><p class="muted small">Akun dibuat oleh Admin sistem; tidak ada pendaftaran publik. <strong>Role sistem</strong> menentukan hak akses aplikasi, <strong>jabatan</strong> mencatat kedudukan di kepanitiaan. Keduanya terpisah.</p></div>
       ${canManage ? '<button class="btn" id="add">Tambah anggota</button>' : ''}</div>
     <div class="toolbar">
       <input type="search" id="q" placeholder="Cari nama, nomor, akun" aria-label="Cari pengguna">
@@ -84,9 +90,10 @@ async function akunPanitia(main, ctx) {
       <li class="list-item">
         <div class="row"><div><div class="title">${esc(u.nama)}</div>
           <div class="meta">${esc(u.nomor_akun)} · ${esc(phoneDisplay(u.phone))}</div>
-          <div class="meta">${esc(u.divisi || 'Tanpa divisi')}${u.jabatan ? ' · ' + esc(u.jabatan) : ''}</div></div></div>
-        <div class="badges">
-          ${u.roles.map((r) => `<span class="badge info">${esc(r.nama)}</span>`).join('')}
+          <div class="meta">Jabatan: <strong>${esc(jabatanLabel(u.jabatan) || 'belum diisi')}</strong> · ${esc(u.divisi || 'Tanpa divisi')}</div></div></div>
+        <div class="badges"><span class="small muted">Role sistem:</span>
+          ${u.roles.filter((r) => !r.sementara).map((r) => `<span class="badge ${r.kode === 'admin' ? 'warn' : 'info'}">${esc(roleLabel(r))}</span>`).join('') || '<span class="badge err">Belum ada</span>'}
+          ${u.roles.filter((r) => r.sementara).map((r) => `<span class="badge">${esc(r.nama)}</span>`).join('')}
           ${u.status === 'nonaktif' ? '<span class="badge err">Nonaktif</span>' : '<span class="badge ok">Aktif</span>'}
           ${u.must_change_pw ? '<span class="badge warn">Belum ganti sandi awal</span>' : ''}
           ${u.terkunci ? '<span class="badge err">Terkunci sementara</span>' : ''}
@@ -97,11 +104,29 @@ async function akunPanitia(main, ctx) {
           <button class="btn secondary small" data-reset="${esc(u.id)}">Reset sandi</button>
           ${u.id === ctx.user.id ? '' : `<button class="btn secondary small" data-status="${esc(u.id)}">${u.status === 'aktif' ? 'Nonaktifkan' : 'Aktifkan'}</button>`}
         </div>` : ''}
+        ${canJabatan ? `<div class="actions"><button class="btn secondary small" data-jab="${esc(u.id)}">Ubah jabatan</button></div>` : ''}
       </li>`).join('') : '<li class="empty">Tidak ada akun yang cocok.</li>';
   };
   const reload = async () => { users = await api('users.list'); render(); };
   ['q', 'fs', 'fd'].forEach((id) => $('#' + id).addEventListener('input', render));
   render();
+  if (canJabatan) {
+    $('#list').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-jab]');
+      if (!b) return;
+      const u = users.find((x) => x.id === b.dataset.jab);
+      const d = openDialog(`<h2>Ubah jabatan</h2><p class="small muted">${esc(u.nama)}. Jabatan kepanitiaan tidak mengubah role sistem/hak akses.</p><div id="jmsg"></div>
+        <form id="jf"><div class="field"><label for="j-jab">Jabatan kepanitiaan</label><input id="j-jab" list="jab-list" maxlength="80" value="${esc(u.jabatan || '')}">
+        <datalist id="jab-list">${JABATAN_STANDAR.map((j) => `<option value="${esc(j)}">`).join('')}</datalist></div>
+        <div class="dialog-actions"><button type="button" class="btn secondary" data-close>Batal</button><button class="btn" type="submit">Simpan</button></div></form>`);
+      $('#jf', d).addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        const done = busy(ev.submitter, 'Menyimpan…');
+        try { await api('members.setJabatan', { member_id: u.member_id, jabatan: $('#j-jab', d).value }); toast('Jabatan disimpan.', 'ok'); d.close(); await reload(); }
+        catch (err) { showMsg($('#jmsg', d), errorText(err)); done(); }
+      });
+    });
+  }
   if (!canManage) return;
 
   $('#add').addEventListener('click', () => userForm(null));
@@ -128,7 +153,8 @@ async function akunPanitia(main, ctx) {
   });
 
   function userForm(u) {
-    const roleKode = u && u.roles.length ? (u.roles.find((r) => mainRoles.some((m) => m.kode === r.kode)) || {}).kode : 'anggota';
+    const has = new Set(u ? u.roles.filter((r) => !r.sementara).map((r) => r.kode) : ['anggota']);
+    const self = u && u.id === ctx.user.id;
     const d = openDialog(`
       <h2>${u ? 'Ubah akun' : 'Tambah anggota'}</h2>
       <div id="dmsg"></div>
@@ -138,17 +164,21 @@ async function akunPanitia(main, ctx) {
         <div class="field"><label for="u-nim">NIM (opsional)</label><input id="u-nim" maxlength="30" value="${esc(u ? u.nim : '')}"></div>
         <div class="field"><label for="u-div">Divisi</label><select id="u-div"><option value="">Tanpa divisi</option>
           ${divs.map((x) => `<option value="${esc(x.id)}" ${u && u.division_id === x.id ? 'selected' : ''}>${esc(x.nama)}</option>`).join('')}</select></div>
-        <div class="field"><label for="u-jab">Jabatan</label><input id="u-jab" maxlength="80" placeholder="Contoh: Koordinator Acara" value="${esc(u ? u.jabatan : '')}"></div>
-        <div class="field"><label for="u-role">Peran (menentukan hak akses)</label><select id="u-role">
-          ${mainRoles.map((r) => `<option value="${esc(r.kode)}" ${r.kode === roleKode ? 'selected' : ''}>${esc(r.nama)}</option>`).join('')}</select>
-          <div class="hint" id="role-hint"></div></div>
+        <div class="field"><label for="u-jab">Jabatan kepanitiaan</label><input id="u-jab" list="u-jab-list" maxlength="80" placeholder="Contoh: Ketua, Sekretaris, Koordinator Divisi" value="${esc(u ? u.jabatan : '')}">
+          <datalist id="u-jab-list">${JABATAN_STANDAR.map((j) => `<option value="${esc(j)}">`).join('')}</datalist>
+          <div class="hint">Kedudukan di struktur kegiatan. Tidak memberi hak akses apa pun.</div></div>
+        <fieldset class="field role-set"><legend>Role sistem (hak akses aplikasi), boleh lebih dari satu</legend>
+          ${mainRoles.map((r) => `<label class="check role-opt"><input type="checkbox" name="u-role" value="${esc(r.kode)}" ${has.has(r.kode) ? 'checked' : ''} ${self && r.kode === 'admin' && has.has('admin') ? 'disabled' : ''}>
+            <span><strong>${esc(roleLabel(r))}</strong><small>${esc(r.deskripsi || '')}</small></span></label>`).join('')}
+          ${self && has.has('admin') ? '<div class="hint">Role Admin pada akun Anda sendiri tidak bisa dicabut dari sini (mencegah terkunci dari sistem).</div>' : ''}
+          <div class="hint">Jabatan Ketua tidak otomatis menjadi Admin, dan Admin tidak otomatis menjadi Ketua.</div></fieldset>
         <div class="dialog-actions"><button type="button" class="btn secondary" data-close>Batal</button><button class="btn" type="submit">${u ? 'Simpan' : 'Buat akun'}</button></div>
       </form>`);
-    const hint = () => { const r = mainRoles.find((x) => x.kode === $('#u-role', d).value); $('#role-hint', d).textContent = r ? r.deskripsi : ''; };
-    $('#u-role', d).addEventListener('change', hint); hint();
     $('#uf', d).addEventListener('submit', async (e) => {
       e.preventDefault();
-      const payload = { nama: $('#u-nama', d).value, phone: $('#u-phone', d).value, nim: $('#u-nim', d).value, division_id: $('#u-div', d).value, jabatan: $('#u-jab', d).value, role_kode: $('#u-role', d).value };
+      const role_kodes = $$('input[name="u-role"]', d).filter((x) => x.checked).map((x) => x.value);
+      if (!role_kodes.length) return showMsg($('#dmsg', d), 'Pilih minimal satu role sistem.');
+      const payload = { nama: $('#u-nama', d).value, phone: $('#u-phone', d).value, nim: $('#u-nim', d).value, division_id: $('#u-div', d).value, jabatan: $('#u-jab', d).value, role_kodes };
       const done = busy(e.submitter, 'Menyimpan…');
       try {
         if (u) { await api('users.update', { id: u.id, ...payload }); toast('Perubahan disimpan.', 'ok'); d.close(); }
@@ -179,12 +209,13 @@ export async function audit(main, ctx) {
 }
 
 export async function pengaturan(main, ctx) {
-  const canEdit = ctx.can('pengaturan', ['K']);
+  const canEdit = ctx.can('pengaturan', ['K']); // Admin: pemeliharaan & pengaturan sistem
   main.innerHTML = '<div class="skeleton"></div><div class="skeleton"></div>';
   const s = await api('settings.get');
+  const anyEdit = s.fields.some((f) => f.bisaUbah);
   const field = (f) => {
     const id = 's-' + f.key;
-    const ro = canEdit ? '' : 'disabled';
+    const ro = f.bisaUbah ? '' : 'disabled';
     let input;
     if (f.key === 'tanggal_kegiatan') input = `<input id="${id}" type="date" value="${esc(f.value)}" ${ro}>`;
     else if (/tujuan|daftar_/.test(f.key)) input = `<textarea id="${id}" ${ro}>${esc(f.value)}</textarea>`;
@@ -193,13 +224,13 @@ export async function pengaturan(main, ctx) {
   };
   const m = s.mpwa;
   main.innerHTML = `
-    <div class="page-head"><div><h1>Pengaturan</h1><p class="muted small">Identitas dan informasi kegiatan tidak dikunci di kode. Semua diubah di sini.</p></div></div>
+    <div class="page-head"><div><h1>Pengaturan</h1><p class="muted small">Identitas kegiatan diubah oleh <strong>Ketua</strong> (izin kegiatan). Pengaturan sistem diubah oleh <strong>Admin</strong>. Isian yang bukan kewenangan Anda tampil terkunci.</p></div></div>
     <form id="sf">
-      <div class="card"><h2>Identitas dan kegiatan</h2><p class="small muted">Bagian ini tampil di situs publik.</p>
-        ${s.fields.filter((f) => f.publik).map(field).join('')}</div>
-      <div class="card"><h2>Pengaturan internal</h2>
-        ${s.fields.filter((f) => !f.publik).map(field).join('')}</div>
-      ${canEdit ? '<div class="btn-row"><button class="btn" type="submit">Simpan pengaturan</button></div>' : ''}
+      <div class="card"><h2>Identitas & data kegiatan</h2><p class="small muted">Kewenangan Ketua. Isian bertanda publik tampil di situs publik.</p>
+        ${s.fields.filter((f) => f.grup === 'kegiatan').map(field).join('')}</div>
+      <div class="card"><h2>Pengaturan sistem</h2><p class="small muted">Kewenangan Admin sistem.</p>
+        ${s.fields.filter((f) => f.grup === 'sistem').map(field).join('')}</div>
+      ${anyEdit ? '<div class="btn-row"><button class="btn" type="submit">Simpan pengaturan</button></div>' : ''}
     </form>
     <div class="card mt-16"><h2>WhatsApp (MPWA)</h2>
       <p>${m.configured ? '<span class="badge ok">Terkonfigurasi</span>' : '<span class="badge warn">BELUM TERHUBUNG</span>'}</p>
@@ -243,7 +274,7 @@ export async function pengaturan(main, ctx) {
   $('#sf').addEventListener('submit', async (e) => {
     e.preventDefault();
     const values = {};
-    s.fields.forEach((f) => { const v = $('#s-' + f.key).value; if (v !== f.value) values[f.key] = v; });
+    s.fields.forEach((f) => { if (!f.bisaUbah) return; const v = $('#s-' + f.key).value; if (v !== f.value) values[f.key] = v; });
     if (!Object.keys(values).length) return toast('Tidak ada perubahan.');
     const done = busy(e.submitter, 'Menyimpan…');
     try {
@@ -263,11 +294,14 @@ export async function akun(main, ctx) {
   main.innerHTML = `
     <div class="page-head"><div><h1>Akun saya</h1></div></div>
     <div class="card"><dl class="kv">
-      <dt>Nama</dt><dd>${esc(u.nama)}</dd>
+      <dt>Nama</dt><dd><strong>${esc(u.nama)}</strong></dd>
+      <dt>Role sistem</dt><dd>${(u.roles || []).length ? `<strong>${esc(roleLabel(u.roles[0]))}</strong>` : '–'}</dd>
+      ${(u.roles || []).length > 1 ? `<dt>Role tambahan</dt><dd>${esc(u.roles.slice(1).map(roleLabel).join(', '))}</dd>` : ''}
+      <dt>Jabatan</dt><dd>${esc(jabatanLabel(u.jabatan) || 'Belum diisi')}</dd>
       <dt>Nomor akun</dt><dd>${esc(u.nomor_akun)}</dd>
       <dt>Nomor login</dt><dd>${esc(phoneDisplay(u.phone))}</dd>
-      <dt>Peran</dt><dd>${esc((u.roles || []).map((r) => r.nama).join(', ') || '–')}</dd>
     </dl>
+    <p class="small muted mt-8 mb-0">Role sistem menentukan hak akses aplikasi; jabatan mencatat kedudukan di kepanitiaan. Nama, role, dan jabatan diubah oleh Admin di menu Pengguna.</p>
     <div class="btn-row mt-16"><a class="btn secondary" href="#/ganti-sandi">Ganti kata sandi</a><button class="btn secondary" id="lo">Keluar</button></div></div>
     <div class="card"><h2>Perangkat yang sedang masuk</h2>
       <ul class="list">${sessions.map((s) => `<li class="list-item"><div class="row"><span>${esc(s.device_label || 'Perangkat')}</span>${s.current ? '<span class="badge ok">Perangkat ini</span>' : ''}</div>
@@ -290,7 +324,7 @@ export async function akun(main, ctx) {
 /** Tampilkan kata sandi awal sekali saja. */
 function showTempPassword(r, title) {
   const phone = r.phone || '';
-  const text = `Halo ${r.nama}, akun Sistem Manajemen PKM 3A2 Anda sudah dibuat.\n` +
+  const text = `Halo ${r.nama}, akun PKM-UNTARA (Pengabdian Kepada Masyarakat, Universitas Tangerang Raya) Anda sudah dibuat.\n` +
     `Nomor login: ${phoneDisplay(phone)}\nKata sandi awal: ${r.tempPassword}\n` +
     `Berlaku ${r.tempPasswordExpiresHours} jam dan wajib diganti saat pertama masuk.\nAlamat: ${location.origin}${location.pathname}`;
   const d = openDialog(`

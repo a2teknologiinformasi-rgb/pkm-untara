@@ -17,7 +17,7 @@ var Certificates = {
 
   formatNumber: function (urut, jenis) {
     var s = Settings.map();
-    var fmt = s.format_nomor_sertifikat || '{urut}/SERT/PKM-3A2/UTR/{bulan_romawi}/{tahun}';
+    var fmt = s.format_nomor_sertifikat || '{urut}/SERT-{jenis}/PKM-UNTARA/3A2/{bulan_romawi}/{tahun}';
     var ymd = s.tanggal_kegiatan || Util.todayWib();
     var month = parseInt(ymd.substring(5, 7), 10);
     return fmt.replace('{urut}', Util.pad(urut, 3)).replace('{bulan_romawi}', ROMAN[month - 1])

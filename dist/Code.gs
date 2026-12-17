@@ -1,10 +1,21 @@
 /**
- * Sistem Manajemen PKM 3A2 — backend Apps Script, versi 1.1.0
+ * PKM-UNTARA Management System — backend Apps Script, versi 1.3.0
+ * Copyright (c) 2026 Fatur Rizky Fahriansyah. All rights reserved.
+ * Developed & Designed by Fatur Rizky Fahriansyah (System Designer, Developer & Project Creator).
+ * No permission is granted to reproduce, redistribute, commercially exploit, or claim authorship of this project
+ * without prior written permission from the copyright holder, except as otherwise permitted by applicable law.
+ *
  * FILE HASIL BUILD dari backend/src (29 modul). Jangan diedit langsung;
  * ubah file di backend/src lalu jalankan: node scripts/build-gs.js
  */
 
 // ===================================================================== 00_Config.js
+/*!
+ * PKM-UNTARA Management System
+ * Copyright (c) 2026 Fatur Rizky Fahriansyah. All rights reserved.
+ * No permission is granted to reproduce, redistribute, commercially exploit, or claim authorship of this project
+ * without prior written permission from the copyright holder, except as otherwise permitted by applicable law.
+ */
 /**
  * 00_Config.js — Konstanta aplikasi.
  * Nilai rahasia (API key MPWA, pepper) TIDAK ditulis di sini,
@@ -12,8 +23,11 @@
  */
 
 var APP = {
-  NAME: 'Sistem Manajemen PKM 3A2',
-  VERSION: '1.1.0',
+  NAME: 'PKM-UNTARA',
+  LONG_NAME: 'PKM-UNTARA — Pengabdian Kepada Masyarakat, Universitas Tangerang Raya',
+  VERSION: '1.3.0',
+  DEVELOPER: 'Fatur Rizky Fahriansyah',
+  COPYRIGHT: 'Copyright (c) 2026 Fatur Rizky Fahriansyah. All rights reserved.',
   TZ: 'Asia/Jakarta'
 };
 
@@ -79,8 +93,9 @@ var DRIVE_FOLDERS = {
   uji: 'Uji Sistem'
 };
 
-var ROOT_FOLDER_NAME = 'PKM 3A2 - Sistem';
-var SPREADSHEET_NAME = 'PKM 3A2 - Database';
+// Folder & spreadsheet dicari lewat ID di Script Properties; nama hanya dipakai saat pertama dibuat.
+var ROOT_FOLDER_NAME = 'PKM-UNTARA - Sistem';
+var SPREADSHEET_NAME = 'PKM-UNTARA - Database';
 
 // ===================================================================== 01_Util.js
 /**
@@ -860,7 +875,7 @@ var Crypto = {
     if (phone && digits.length >= 8 && (phone.indexOf(digits) !== -1 || ('0' + phone.substring(2)).indexOf(digits) !== -1)) {
       throw new AppError('BAD_REQUEST', 'Kata sandi tidak boleh memakai nomor telepon.');
     }
-    var weak = ['12345678', 'password', 'katasandi', 'qwertyui', 'pkm3a2pkm', 'admin123'];
+    var weak = ['12345678', 'password', 'katasandi', 'qwertyui', 'pkm3a2pkm', 'pkmuntara', 'admin123'];
     if (weak.indexOf(s.toLowerCase()) !== -1) throw new AppError('BAD_REQUEST', 'Kata sandi terlalu mudah ditebak.');
     return s;
   }
@@ -916,13 +931,37 @@ var Audit = {
  */
 
 var MODULES = ['pengaturan', 'pengguna', 'struktur', 'tugas', 'agenda', 'rundown', 'dokumen', 'keuangan',
-  'peserta', 'konsumsi', 'operasional', 'materi', 'evaluasi', 'sertifikat', 'laporan', 'publikasi', 'audit', 'uji'];
+  'peserta', 'konsumsi', 'operasional', 'materi', 'evaluasi', 'sertifikat', 'laporan', 'publikasi', 'audit', 'uji',
+  'kegiatan', 'keputusan'];
+
+/*
+ * v1.3: ROLE SISTEM (hak akses aplikasi) dipisah dari JABATAN KEPANITIAAN (Members.jabatan).
+ *  - Admin  = pengelola teknis: akun pengguna, pengaturan sistem, audit, uji. TIDAK menyetujui keuangan/laporan.
+ *  - Ketua  = pemimpin kegiatan: identitas kegiatan ('kegiatan') dan keputusan ('keputusan': setujui pengeluaran,
+ *             setujui/finalkan laporan, menerima eskalasi). TIDAK mengelola akun atau pengaturan sistem.
+ *  - Jabatan "Ketua" di struktur panitia tidak memberi role apa pun; role diberikan Admin secara terpisah.
+ * Satu orang boleh punya beberapa role (mis. Admin + Ketua). '*' (super) tetap didukung untuk role kustom lama.
+ */
+var ADMIN_PERMS = { pengaturan: 'K', pengguna: 'K', audit: 'K', uji: 'K', kegiatan: 'L', struktur: 'L', tugas: 'L', agenda: 'L',
+  rundown: 'L', dokumen: 'L', operasional: 'L', peserta: 'L', konsumsi: 'L', materi: 'L', evaluasi: 'L', sertifikat: 'L', laporan: 'L', publikasi: 'L' };
+var KETUA_PERMS = { kegiatan: 'K', keputusan: 'K', struktur: 'K', tugas: 'K', agenda: 'K', rundown: 'K', dokumen: 'K', keuangan: 'K',
+  peserta: 'K', konsumsi: 'K', operasional: 'K', materi: 'K', evaluasi: 'K', sertifikat: 'K', laporan: 'K', publikasi: 'K',
+  pengguna: 'L', pengaturan: 'L', audit: 'L', uji: 'L' };
+
+/** Urutan prioritas role untuk menentukan "role utama" yang ditampilkan. */
+var ROLE_PRIORITY = ['admin', 'ketua', 'wakil', 'sekretariat', 'bendahara', 'koordinator', 'anggota', 'editor_publikasi',
+  'petugas_registrasi', 'petugas_konsumsi', 'operator_acara'];
+
+/** Pilihan jabatan kepanitiaan standar (boleh diisi lain). */
+var JABATAN_STANDAR = ['Ketua', 'Wakil Ketua', 'Sekretaris', 'Bendahara', 'Koordinator Divisi', 'Anggota'];
 
 var DEFAULT_ROLES = [
-  { kode: 'admin', nama: 'Ketua/Admin', deskripsi: 'Akses penuh ke semua modul', sistem: true, sementara: false,
-    perms: { '*': 'K' } },
+  { kode: 'admin', nama: 'Admin', deskripsi: 'Pengelola sistem: akun pengguna, pengaturan sistem, audit, dan uji. Tidak memutuskan keuangan/laporan.', sistem: true, sementara: false,
+    perms: ADMIN_PERMS },
+  { kode: 'ketua', nama: 'Ketua', deskripsi: 'Pemimpin kegiatan: kelola semua modul kegiatan, identitas kegiatan, dan keputusan (setujui pengeluaran & laporan). Tidak mengelola akun/pengaturan sistem.', sistem: true, sementara: false,
+    perms: KETUA_PERMS },
   { kode: 'wakil', nama: 'Wakil Ketua', deskripsi: 'Memantau semua modul, kelola tugas/agenda/rundown', sistem: true, sementara: false,
-    perms: { pengaturan: 'L', pengguna: 'L', struktur: 'L', tugas: 'K', agenda: 'K', rundown: 'K', dokumen: 'L', keuangan: 'L',
+    perms: { pengaturan: 'L', pengguna: 'L', kegiatan: 'L', struktur: 'L', tugas: 'K', agenda: 'K', rundown: 'K', dokumen: 'L', keuangan: 'L',
       operasional: 'K', peserta: 'L', konsumsi: 'L', materi: 'L', evaluasi: 'L', sertifikat: 'L', laporan: 'L', uji: 'L' } },
   { kode: 'sekretariat', nama: 'Sekretariat', deskripsi: 'Struktur, agenda, dokumen, peserta, evaluasi, sertifikat, laporan', sistem: true, sementara: false,
     perms: { pengaturan: 'L', pengguna: 'L', struktur: 'K', tugas: 'D', agenda: 'K', rundown: 'L', dokumen: 'K', keuangan: 'A',
@@ -988,7 +1027,7 @@ var Perm = {
         if (perms[m].indexOf(p[m]) === -1) perms[m].push(p[m]);
       });
     });
-    return { roles: roles, perms: perms };
+    return { roles: Perm.sortRoles(roles), perms: perms };
   },
 
   /** true jika izin mencakup salah satu tingkat yang diminta pada modul. */
@@ -1005,8 +1044,76 @@ var Perm = {
     }
   },
 
-  isAdmin: function (ctx) {
+  /** Role kustom lama dengan '*': K (akses penuh). Role bawaan v1.3 tidak memakainya. */
+  isSuper: function (ctx) {
     return !!(ctx && ctx.perms['*'] && ctx.perms['*'].indexOf('K') !== -1);
+  },
+
+  /** Admin sistem = boleh mengelola akun pengguna. */
+  isAdmin: function (ctx) {
+    return !!ctx && Perm.has(ctx.perms, 'pengguna', ['K']);
+  },
+
+  /** Kewenangan keputusan Ketua (setujui pengeluaran, setujui/finalkan laporan, eskalasi). */
+  isKetua: function (ctx) {
+    return !!ctx && Perm.has(ctx.perms, 'keputusan', ['K']);
+  },
+
+  /** Urutkan role sesuai prioritas; elemen pertama = role utama. */
+  sortRoles: function (roles) {
+    var rank = function (k) { var i = ROLE_PRIORITY.indexOf(k); return i === -1 ? 99 : i; };
+    return roles.slice().sort(function (a, b) { return rank(a.kode) - rank(b.kode); });
+  },
+
+  /**
+   * Migrasi v1.3 (dijalankan setup, aman diulang):
+   *  1. Role 'admin' bawaan lama ("Ketua/Admin", '*': K) diganti menjadi Admin sistem (izin terbatas).
+   *     Bila Admin sudah mengubah izinnya sendiri, izin tidak disentuh (hanya namanya bila masih "Ketua/Admin").
+   *  2. Role 'ketua' ditambahkan (lewat seedRoles).
+   *  3. Pemegang role admin yang JABATAN-nya Ketua (akun pertama dari setup) diberi role 'ketua'
+   *     agar kewenangan keputusannya tetap ada. Admin lain TIDAK otomatis menjadi Ketua; dicatat untuk ditinjau.
+   *  4. Role bawaan lain mendapat izin modul baru 'kegiatan' bila belum ada (tidak menimpa izin lain).
+   * Akun, kata sandi, sesi, dan data tidak diubah; cache izin dibersihkan agar izin baru langsung berlaku.
+   */
+  migrateRoles: function () {
+    var out = { diubah: [], ketuaDitambahkan: [], perluDitinjau: [] };
+    var admin = Perm.roleByKode('admin');
+    if (admin) {
+      var patch = {};
+      var p = admin.permissions_json || {};
+      var keys = Object.keys(p);
+      if (keys.length === 1 && p['*'] === 'K') patch.permissions_json = ADMIN_PERMS;
+      if (admin.nama === 'Ketua/Admin') { patch.nama = 'Admin'; patch.deskripsi = DEFAULT_ROLES[0].deskripsi; }
+      if (Object.keys(patch).length) { Db.update('Roles', admin.id, patch, 'migrasi-1.3'); out.diubah.push('admin'); }
+    }
+    Perm.seedRoles('migrasi-1.3');
+    var ketua = Perm.roleByKode('ketua');
+    var wakil = Perm.roleByKode('wakil');
+    if (wakil && wakil.permissions_json && !wakil.permissions_json.kegiatan) {
+      var wp = JSON.parse(JSON.stringify(wakil.permissions_json)); wp.kegiatan = 'L';
+      Db.update('Roles', wakil.id, { permissions_json: wp }, 'migrasi-1.3'); out.diubah.push('wakil');
+    }
+    if (admin && ketua) {
+      Db.where('RoleAssignments', function (a) { return a.role_id === admin.id; }).forEach(function (a) {
+        var m = Db.byId('Members', a.member_id);
+        if (!m) return;
+        var punyaKetua = Db.first('RoleAssignments', function (x) { return x.member_id === m.id && x.role_id === ketua.id; });
+        if (punyaKetua) return;
+        if (String(m.jabatan || '').trim().toLowerCase() === 'ketua') {
+          Db.insert('RoleAssignments', { member_id: m.id, role_id: ketua.id, division_id: '' }, 'migrasi-1.3');
+          out.ketuaDitambahkan.push(m.nama);
+        } else {
+          out.perluDitinjau.push(m.nama);
+        }
+      });
+    }
+    Db.all('Members').forEach(function (m) { Auth.invalidatePerms(m.id); });
+    if (out.diubah.length || out.ketuaDitambahkan.length || out.perluDitinjau.length) {
+      Audit.log(null, 'migrasi_role_1_3', 'Roles', '', 'Role diubah: ' + (out.diubah.join(', ') || '-') +
+        '; role Ketua ditambahkan untuk: ' + (out.ketuaDitambahkan.join(', ') || '-') +
+        '; Admin tanpa jabatan Ketua (tinjau, tidak diberi role Ketua): ' + (out.perluDitinjau.join(', ') || '-'));
+    }
+    return out;
   }
 };
 
@@ -1431,7 +1538,7 @@ var Mpwa = {
 
 // ===================================================================== 09_Users.js
 /**
- * 09_Users.js — Manajemen akun panitia oleh Ketua/Admin.
+ * 09_Users.js — Manajemen akun panitia oleh Admin sistem. Role sistem (hak akses) terpisah dari jabatan kepanitiaan.
  * Tidak ada pendaftaran publik. Kata sandi awal hanya ditampilkan sekali.
  */
 
@@ -1449,10 +1556,10 @@ var Users = {
     var assignments = Db.all('RoleAssignments');
     return Db.all('Users').map(function (u) {
       var m = members[u.member_id] || {};
-      var userRoles = assignments.filter(function (a) { return a.member_id === u.member_id; }).map(function (a) {
+      var userRoles = Perm.sortRoles(assignments.filter(function (a) { return a.member_id === u.member_id; }).map(function (a) {
         var r = roles[a.role_id];
-        return r ? { assignment_id: a.id, kode: r.kode, nama: r.nama, berlaku_sampai: a.berlaku_sampai } : null;
-      }).filter(Boolean);
+        return r ? { assignment_id: a.id, kode: r.kode, nama: r.nama, sementara: !!r.sementara, berlaku_sampai: a.berlaku_sampai } : null;
+      }).filter(Boolean));
       return {
         id: u.id,
         member_id: u.member_id,
@@ -1499,8 +1606,7 @@ var Users = {
     var nama = Util.requireText(data.nama, 'Nama', 120);
     var phone = Util.normalizePhone(data.phone);
     if (Auth.findUserByPhone(phone)) throw new AppError('CONFLICT', 'Nomor telepon sudah dipakai akun lain.');
-    var role = Perm.roleByKode(data.role_kode || 'anggota');
-    if (!role) throw new AppError('BAD_REQUEST', 'Peran tidak ditemukan.');
+    var roles = Users.parseRoles(data);
     var divisionId = Users.validateDivision(data.division_id);
     var actorId = actor && actor.user ? actor.user.id : 'setup';
 
@@ -1517,8 +1623,9 @@ var Users = {
     var userObj = { member_id: member.id, phone_e164: phone, nomor_akun: 'PKM-' + Util.pad(nomor, 3), status: 'aktif' };
     Object.keys(tp.fields).forEach(function (k) { userObj[k] = tp.fields[k]; });
     var user = Db.insert('Users', userObj, actorId);
-    Db.insert('RoleAssignments', { member_id: member.id, role_id: role.id, division_id: divisionId }, actorId);
-    Audit.log(actor, 'pengguna_dibuat', 'Users', user.id, user.nomor_akun + ' ' + nama + ' (' + role.kode + ')');
+    roles.forEach(function (role) { Db.insert('RoleAssignments', { member_id: member.id, role_id: role.id, division_id: divisionId }, actorId); });
+    Audit.log(actor, 'pengguna_dibuat', 'Users', user.id, user.nomor_akun + ' ' + nama + ' · role: ' + roles.map(function (r) { return r.nama; }).join(' + ') +
+      (member.jabatan ? ' · jabatan: ' + member.jabatan : ''));
     return { user: user, member: member, tempPassword: tp.temp };
   },
 
@@ -1542,6 +1649,7 @@ var Users = {
     if (data.nama !== undefined) patch.nama = Util.requireText(data.nama, 'Nama', 120);
     if (data.nim !== undefined) patch.nim = Util.cleanText(data.nim, 30);
     if (data.jabatan !== undefined) patch.jabatan = Util.cleanText(data.jabatan, 80);
+    var before = { nama: member.nama, jabatan: member.jabatan || '' };
     if (data.division_id !== undefined) patch.division_id = Users.validateDivision(data.division_id);
     if (data.phone !== undefined) {
       var phone = Util.normalizePhone(data.phone);
@@ -1553,25 +1661,73 @@ var Users = {
       }
     }
     if (Object.keys(patch).length) Db.update('Members', member.id, patch, ctx.user.id);
-    if (data.role_kode) Users.setMainRole(ctx, member.id, data.role_kode, patch.division_id !== undefined ? patch.division_id : member.division_id);
+    var roleChange = (data.role_kodes || data.role_kode) ? Users.setRoles(ctx, member.id, Users.parseRoles(data), patch.division_id !== undefined ? patch.division_id : member.division_id) : null;
     Auth.invalidatePerms(member.id);
-    Audit.log(ctx, 'pengguna_diubah', 'Users', user.id, user.nomor_akun + ': ' + Object.keys(patch).concat(data.role_kode ? ['peran'] : []).join(', '));
+    var notes = Object.keys(patch).filter(function (k) { return k !== 'nama' && k !== 'jabatan'; });
+    if (patch.nama !== undefined && patch.nama !== before.nama) notes.push('nama: ' + before.nama + ' → ' + patch.nama);
+    if (patch.jabatan !== undefined && patch.jabatan !== before.jabatan) notes.push('jabatan: ' + (before.jabatan || '-') + ' → ' + (patch.jabatan || '-'));
+    if (roleChange && roleChange.changed) notes.push('role sistem: ' + roleChange.before + ' → ' + roleChange.after);
+    Audit.log(ctx, 'pengguna_diubah', 'Users', user.id, user.nomor_akun + ': ' + (notes.join('; ') || 'tanpa perubahan'));
     return { updated: true };
   },
 
-  /** Ganti peran utama (non-sementara) seorang anggota. */
-  setMainRole: function (ctx, memberId, roleKode, divisionId) {
-    var role = Perm.roleByKode(roleKode);
-    if (!role) throw new AppError('BAD_REQUEST', 'Peran tidak ditemukan.');
+  /** Daftar role sistem (non-sementara) dari data.role_kodes (array) atau data.role_kode (lama). Minimal satu. */
+  parseRoles: function (data) {
+    var kodes = Array.isArray(data.role_kodes) ? data.role_kodes : [data.role_kode || 'anggota'];
+    var seen = {};
+    var roles = kodes.map(function (k) { return String(k || '').trim(); }).filter(function (k) { if (!k || seen[k]) return false; seen[k] = true; return true; })
+      .map(function (k) {
+        var r = Perm.roleByKode(k);
+        if (!r) throw new AppError('BAD_REQUEST', 'Role tidak ditemukan: ' + k);
+        if (r.sementara) throw new AppError('BAD_REQUEST', 'Role Hari-H diberikan lewat menu Tugas Hari-H, bukan di sini.');
+        return r;
+      });
+    if (!roles.length) throw new AppError('BAD_REQUEST', 'Pilih minimal satu role sistem.');
+    return roles;
+  },
+
+  /**
+   * Tetapkan role sistem (non-sementara) seorang anggota. Role Hari-H tidak disentuh.
+   * Pengaman: Admin terakhir tidak bisa dicabut, dan Admin tidak bisa mencabut role Admin dari akunnya sendiri.
+   */
+  setRoles: function (ctx, memberId, roles, divisionId) {
     var roleById = {};
     Db.all('Roles').forEach(function (r) { roleById[r.id] = r; });
     var current = Db.where('RoleAssignments', function (a) {
       return a.member_id === memberId && roleById[a.role_id] && !roleById[a.role_id].sementara;
     });
-    var wasAdmin = current.some(function (a) { return roleById[a.role_id].kode === 'admin'; });
-    if (wasAdmin && roleKode !== 'admin') Users.ensureNotLastAdmin(memberId);
-    current.forEach(function (a) { Db.softDelete('RoleAssignments', a.id, ctx.user.id); });
-    Db.insert('RoleAssignments', { member_id: memberId, role_id: role.id, division_id: divisionId || '' }, ctx.user.id);
+    var names = function (list) { return Perm.sortRoles(list).map(function (r) { return r.nama; }).join(' + ') || '-'; };
+    var beforeRoles = current.map(function (a) { return roleById[a.role_id]; });
+    var wasAdmin = beforeRoles.some(function (r) { return r.kode === 'admin'; });
+    var willAdmin = roles.some(function (r) { return r.kode === 'admin'; });
+    if (wasAdmin && !willAdmin) {
+      if (ctx && ctx.member && ctx.member.id === memberId) throw new AppError('CONFLICT', 'Anda tidak bisa mencabut role Admin dari akun sendiri. Minta Admin lain melakukannya.');
+      Users.ensureNotLastAdmin(memberId);
+    }
+    var keyOf = function (list) { return list.map(function (r) { return r.kode; }).sort().join(','); };
+    var changed = keyOf(beforeRoles) !== keyOf(roles);
+    var actor = ctx && ctx.user ? ctx.user.id : 'setup';
+    if (changed) {
+      var keep = {};
+      roles.forEach(function (r) { keep[r.id] = true; });
+      current.forEach(function (a) { if (!keep[a.role_id]) Db.softDelete('RoleAssignments', a.id, actor); });
+      var have = {};
+      current.forEach(function (a) { have[a.role_id] = true; });
+      roles.forEach(function (r) { if (!have[r.id]) Db.insert('RoleAssignments', { member_id: memberId, role_id: r.id, division_id: divisionId || '' }, actor); });
+    }
+    return { changed: changed, before: names(beforeRoles), after: names(roles) };
+  },
+
+  /** Ubah jabatan kepanitiaan saja (Ketua/Sekretariat lewat izin struktur K). Tidak mengubah role sistem. */
+  setJabatan: function (ctx, data) {
+    var member = Db.byId('Members', data.member_id);
+    if (!member) throw new AppError('NOT_FOUND', 'Anggota tidak ditemukan.');
+    var jab = Util.cleanText(data.jabatan, 80);
+    if (jab === (member.jabatan || '')) return { updated: false };
+    Db.update('Members', member.id, { jabatan: jab }, ctx.user.id);
+    Audit.log(ctx, 'jabatan_diubah', 'Members', member.id, member.nama + ': ' + (member.jabatan || '-') + ' → ' + (jab || '-'));
+    try { CacheService.getScriptCache().remove('public_content'); } catch (e) { /* abaikan */ }
+    return { updated: true };
   },
 
   adminMemberIds: function () {
@@ -1709,38 +1865,42 @@ var Drive = {
  * Identitas, judul, tema, tanggal TIDAK dikunci di kode: semuanya diubah lewat menu Pengaturan.
  */
 
-/** Kunci yang boleh diubah Admin dan apakah boleh tampil di situs publik. */
+/**
+ * Kunci pengaturan, apakah tampil di situs publik, dan grupnya.
+ * grup 'kegiatan' (identitas & data kegiatan) diubah oleh pemilik izin kegiatan K (Ketua);
+ * grup 'sistem' (nama sistem, alamat, WhatsApp) diubah oleh pemilik izin pengaturan K (Admin).
+ */
 var SETTING_KEYS = {
-  nama_sistem: { label: 'Nama sistem', publik: true },
-  perguruan_tinggi: { label: 'Perguruan tinggi', publik: true },
-  program_studi: { label: 'Program studi', publik: true },
-  kelas: { label: 'Kelas', publik: true },
-  mata_kuliah: { label: 'Mata kuliah', publik: true },
-  dosen_pengampu: { label: 'Dosen pengampu', publik: true },
-  judul_kegiatan: { label: 'Judul kegiatan PKM', publik: true },
-  tema_kegiatan: { label: 'Tema kegiatan', publik: true },
-  tujuan_kegiatan: { label: 'Tujuan kegiatan', publik: true },
-  tanggal_kegiatan: { label: 'Tanggal pelaksanaan (YYYY-MM-DD)', publik: true },
-  mitra: { label: 'Mitra kegiatan', publik: true },
-  lokasi_mitra: { label: 'Lokasi mitra', publik: true },
-  kontak_publik: { label: 'Kontak publik (opsional)', publik: true },
-  daftar_kelas: { label: 'Daftar kelas peserta (pisahkan dengan koma)', publik: false },
-  daftar_jurusan: { label: 'Daftar jurusan peserta (pisahkan dengan koma)', publik: false },
-  format_nomor_surat: { label: 'Format nomor surat ({urut} {kategori} {bulan_romawi} {tahun})', publik: false },
-  format_nomor_sertifikat: { label: 'Format nomor sertifikat ({urut} {jenis} {bulan_romawi} {tahun})', publik: false },
-  meja_registrasi: { label: 'Kode meja registrasi (pisahkan dengan koma)', publik: false },
-  penyelenggara: { label: 'Penyelenggara (tercetak di sertifikat)', publik: true },
-  penanda_tangan_1_nama: { label: 'Penanda tangan sertifikat 1 — nama', publik: false },
-  penanda_tangan_1_jabatan: { label: 'Penanda tangan sertifikat 1 — jabatan', publik: false },
-  penanda_tangan_2_nama: { label: 'Penanda tangan sertifikat 2 — nama (opsional)', publik: false },
-  penanda_tangan_2_jabatan: { label: 'Penanda tangan sertifikat 2 — jabatan', publik: false },
-  sertifikat_logo_file_id: { label: 'Logo sertifikat (ID berkas, unggah dari halaman Sertifikat)', publik: false },
-  sertifikat_ttd1_file_id: { label: 'Gambar tanda tangan 1 (ID berkas)', publik: false },
-  sertifikat_ttd2_file_id: { label: 'Gambar tanda tangan 2 (ID berkas)', publik: false },
-  sertifikat_panitia_min_hadir: { label: 'Sertifikat panitia: minimal kehadiran rapat (%)', publik: false },
-  url_situs: { label: 'Alamat situs publik (untuk QR sertifikat), contoh https://akun.github.io/pkm3a2/', publik: false },
-  url_aplikasi: { label: 'Alamat dashboard panitia (untuk pesan WhatsApp)', publik: false },
-  wa_ringkasan_harian: { label: 'Kirim ringkasan harian lewat WhatsApp pukul 07.00 (ya/tidak)', publik: false }
+  nama_sistem: { label: 'Nama sistem', publik: true, grup: 'sistem' },
+  perguruan_tinggi: { label: 'Perguruan tinggi', publik: true, grup: 'kegiatan' },
+  program_studi: { label: 'Program studi', publik: true, grup: 'kegiatan' },
+  kelas: { label: 'Kelas', publik: true, grup: 'kegiatan' },
+  mata_kuliah: { label: 'Mata kuliah', publik: true, grup: 'kegiatan' },
+  dosen_pengampu: { label: 'Dosen pengampu', publik: true, grup: 'kegiatan' },
+  judul_kegiatan: { label: 'Judul kegiatan PKM', publik: true, grup: 'kegiatan' },
+  tema_kegiatan: { label: 'Tema kegiatan', publik: true, grup: 'kegiatan' },
+  tujuan_kegiatan: { label: 'Tujuan kegiatan', publik: true, grup: 'kegiatan' },
+  tanggal_kegiatan: { label: 'Tanggal pelaksanaan (YYYY-MM-DD)', publik: true, grup: 'kegiatan' },
+  mitra: { label: 'Mitra kegiatan', publik: true, grup: 'kegiatan' },
+  lokasi_mitra: { label: 'Lokasi mitra', publik: true, grup: 'kegiatan' },
+  kontak_publik: { label: 'Kontak publik (opsional)', publik: true, grup: 'kegiatan' },
+  daftar_kelas: { label: 'Daftar kelas peserta (pisahkan dengan koma)', publik: false, grup: 'kegiatan' },
+  daftar_jurusan: { label: 'Daftar jurusan peserta (pisahkan dengan koma)', publik: false, grup: 'kegiatan' },
+  format_nomor_surat: { label: 'Format nomor surat ({urut} {kategori} {bulan_romawi} {tahun})', publik: false, grup: 'kegiatan' },
+  format_nomor_sertifikat: { label: 'Format nomor sertifikat ({urut} {jenis} {bulan_romawi} {tahun})', publik: false, grup: 'kegiatan' },
+  meja_registrasi: { label: 'Kode meja registrasi (pisahkan dengan koma)', publik: false, grup: 'kegiatan' },
+  penyelenggara: { label: 'Penyelenggara (tercetak di sertifikat)', publik: true, grup: 'kegiatan' },
+  penanda_tangan_1_nama: { label: 'Penanda tangan sertifikat 1 — nama', publik: false, grup: 'kegiatan' },
+  penanda_tangan_1_jabatan: { label: 'Penanda tangan sertifikat 1 — jabatan', publik: false, grup: 'kegiatan' },
+  penanda_tangan_2_nama: { label: 'Penanda tangan sertifikat 2 — nama (opsional)', publik: false, grup: 'kegiatan' },
+  penanda_tangan_2_jabatan: { label: 'Penanda tangan sertifikat 2 — jabatan', publik: false, grup: 'kegiatan' },
+  sertifikat_logo_file_id: { label: 'Logo sertifikat (ID berkas, unggah dari halaman Sertifikat)', publik: false, grup: 'kegiatan' },
+  sertifikat_ttd1_file_id: { label: 'Gambar tanda tangan 1 (ID berkas)', publik: false, grup: 'kegiatan' },
+  sertifikat_ttd2_file_id: { label: 'Gambar tanda tangan 2 (ID berkas)', publik: false, grup: 'kegiatan' },
+  sertifikat_panitia_min_hadir: { label: 'Sertifikat panitia: minimal kehadiran rapat (%)', publik: false, grup: 'kegiatan' },
+  url_situs: { label: 'Alamat situs publik (untuk QR sertifikat), contoh https://akun.github.io/pkm-untara/', publik: false, grup: 'sistem' },
+  url_aplikasi: { label: 'Alamat dashboard panitia (untuk pesan WhatsApp)', publik: false, grup: 'sistem' },
+  wa_ringkasan_harian: { label: 'Kirim ringkasan harian lewat WhatsApp pukul 07.00 (ya/tidak)', publik: false, grup: 'sistem' }
 };
 
 /**
@@ -1748,7 +1908,7 @@ var SETTING_KEYS = {
  * Judul, tema, tujuan, dan tanggal sengaja dikosongkan: belum ditetapkan.
  */
 var SETTING_DEFAULTS = {
-  nama_sistem: 'Sistem Manajemen PKM 3A2',
+  nama_sistem: 'PKM-UNTARA',
   perguruan_tinggi: 'Universitas Tangerang Raya',
   program_studi: 'Teknologi Informasi',
   kelas: '3A2',
@@ -1758,14 +1918,21 @@ var SETTING_DEFAULTS = {
   lokasi_mitra: 'Jeungjing, Cisoka, Kabupaten Tangerang, Banten',
   judul_kegiatan: '', tema_kegiatan: '', tujuan_kegiatan: '', tanggal_kegiatan: '', kontak_publik: '',
   daftar_kelas: '', daftar_jurusan: '',
-  format_nomor_surat: '{urut}/{kategori}/PKM-3A2/UTR/{bulan_romawi}/{tahun}',
-  format_nomor_sertifikat: '{urut}/SERT-{jenis}/PKM-3A2/UTR/{bulan_romawi}/{tahun}',
+  format_nomor_surat: '{urut}/{kategori}/PKM-UNTARA/3A2/{bulan_romawi}/{tahun}',
+  format_nomor_sertifikat: '{urut}/SERT-{jenis}/PKM-UNTARA/3A2/{bulan_romawi}/{tahun}',
   meja_registrasi: 'A,B,C',
   penyelenggara: 'Mahasiswa Kelas 3A2 Program Studi Teknologi Informasi, Universitas Tangerang Raya',
   penanda_tangan_1_nama: '', penanda_tangan_1_jabatan: 'Ketua Pelaksana',
   penanda_tangan_2_nama: '', penanda_tangan_2_jabatan: '',
   sertifikat_logo_file_id: '', sertifikat_ttd1_file_id: '', sertifikat_ttd2_file_id: '',
   sertifikat_panitia_min_hadir: '0', url_situs: '', url_aplikasi: '', wa_ringkasan_harian: 'tidak'
+};
+
+/** Nilai bawaan versi 1.0–1.1 (hanya untuk migrasi). */
+var SETTING_DEFAULTS_V1 = {
+  nama_sistem: 'Sistem Manajemen PKM 3A2',
+  format_nomor_surat: '{urut}/{kategori}/PKM-3A2/UTR/{bulan_romawi}/{tahun}',
+  format_nomor_sertifikat: '{urut}/SERT-{jenis}/PKM-3A2/UTR/{bulan_romawi}/{tahun}'
 };
 
 var Settings = {
@@ -1783,7 +1950,30 @@ var Settings = {
       if (!(k in existing)) add.push({ key: k, value: SETTING_DEFAULTS[k], scope: 'global', updated_at: Util.nowIso(), updated_by: 'setup' });
     });
     Db.insertMany('Settings', add, 'setup');
-    return add.map(function (a) { return a.key; });
+    var migrated = Settings.migrate();
+    return add.map(function (a) { return a.key; }).concat(migrated.map(function (k) { return k + ' (diperbarui)'; }));
+  },
+
+  /**
+   * v1.2.0: ganti nama sistem PKM 3A2 -> PKM-UNTARA.
+   * Hanya menimpa nilai yang MASIH sama persis dengan bawaan lama (tidak menyentuh isian Admin).
+   * Format nomor hanya diganti bila belum ada surat bernomor / sertifikat terbit, agar penomoran tidak campur.
+   */
+  migrate: function () {
+    var cur = Settings.map();
+    var done = [];
+    var old = SETTING_DEFAULTS_V1;
+    if (cur.nama_sistem === old.nama_sistem) { Settings.set('nama_sistem', SETTING_DEFAULTS.nama_sistem, 'migrasi-1.2.0'); done.push('nama_sistem'); }
+    var adaSurat = Db.all('Documents').some(function (d) { return d.nomor_surat; });
+    if (!adaSurat && cur.format_nomor_surat === old.format_nomor_surat) {
+      Settings.set('format_nomor_surat', SETTING_DEFAULTS.format_nomor_surat, 'migrasi-1.2.0'); done.push('format_nomor_surat');
+    }
+    var adaSert = Db.all('Certificates').length > 0;
+    if (!adaSert && cur.format_nomor_sertifikat === old.format_nomor_sertifikat) {
+      Settings.set('format_nomor_sertifikat', SETTING_DEFAULTS.format_nomor_sertifikat, 'migrasi-1.2.0'); done.push('format_nomor_sertifikat');
+    }
+    if (done.length) Audit.log(null, 'migrasi_pengaturan', 'Settings', '', 'v1.2.0: ' + done.join(', '));
+    return done;
   },
 
   set: function (key, value, actorId) {
@@ -1799,11 +1989,19 @@ var Settings = {
     return out;
   },
 
-  listForAdmin: function () {
+  /** Bolehkah ctx mengubah kunci ini? */
+  canEdit: function (ctx, key) {
+    var def = SETTING_KEYS[key];
+    if (!def) return false;
+    return def.grup === 'sistem' ? Perm.has(ctx.perms, 'pengaturan', ['K']) : Perm.has(ctx.perms, 'kegiatan', ['K']);
+  },
+
+  listForAdmin: function (ctx) {
     var all = Settings.map();
     return {
       fields: Object.keys(SETTING_KEYS).map(function (k) {
-        return { key: k, label: SETTING_KEYS[k].label, publik: SETTING_KEYS[k].publik, value: all[k] || '' };
+        return { key: k, label: SETTING_KEYS[k].label, publik: SETTING_KEYS[k].publik, grup: SETTING_KEYS[k].grup, value: all[k] || '',
+          bisaUbah: ctx ? Settings.canEdit(ctx, k) : false };
       }),
       mpwa: Mpwa.status(),
       pbkdf2Iterations: Crypto.iterations(),
@@ -1816,6 +2014,7 @@ var Settings = {
     var changed = [];
     Object.keys(values).forEach(function (k) {
       if (!SETTING_KEYS[k]) throw new AppError('BAD_REQUEST', 'Pengaturan tidak dikenal: ' + k);
+      if (!Settings.canEdit(ctx, k)) throw new AppError('FORBIDDEN', SETTING_KEYS[k].grup === 'sistem' ? 'Pengaturan sistem hanya diubah Admin.' : 'Identitas kegiatan hanya diubah Ketua (izin kegiatan).');
       var v = Util.cleanText(values[k], 1000);
       if (k === 'wa_ringkasan_harian' && v && ['ya', 'tidak'].indexOf(v) === -1) throw new AppError('BAD_REQUEST', 'Isi ya atau tidak.');
       if ((k === 'url_situs' || k === 'url_aplikasi') && v && !/^https:\/\//.test(v)) throw new AppError('BAD_REQUEST', 'Alamat harus diawali https://');
@@ -1844,7 +2043,7 @@ var Poc = {
     try { configured.drive = !!Util.getProp(PROP.FOLDERS_JSON); } catch (e) {}
     try { configured.pepper = !!Util.getProp(PROP.PEPPER); } catch (e) {}
     try { configured.mpwa = Mpwa.status().configured; } catch (e) {}
-    return { app: APP.NAME, version: APP.VERSION, serverTime: Util.nowIso(), configured: configured };
+    return { app: APP.NAME, version: APP.VERSION, developer: APP.DEVELOPER, serverTime: Util.nowIso(), configured: configured };
   },
 
   /** Uji 2: tulis satu baris ke _PocLog lalu baca ulang dari Sheets (bukan dari cache). */
@@ -1932,10 +2131,10 @@ var ACTIONS = {
   'poc.ping':            { auth: false, fn: function () { return Poc.ping(); } },
   'settings.public':     { auth: false, fn: function () { return Router.cachedPublicSettings(); } },
 
-  'auth.login':          { auth: false, write: true, rate: true, fn: function (ctx, d) { return Auth.login(d); } },
-  'auth.requestOtp':     { auth: false, write: true, rate: true, fn: function (ctx, d) { return Auth.requestOtp(d); } },
-  'auth.verifyOtp':      { auth: false, write: true, rate: true, fn: function (ctx, d) { return Auth.verifyOtp(d); } },
-  'auth.resetPassword':  { auth: false, write: true, rate: true, fn: function (ctx, d) { return Auth.resetPassword(d); } },
+  'auth.login':          { auth: false, write: true, rate: true, rateGlobal: 300, fn: function (ctx, d) { return Auth.login(d); } },
+  'auth.requestOtp':     { auth: false, write: true, rate: true, rateGlobal: 40, fn: function (ctx, d) { return Auth.requestOtp(d); } },
+  'auth.verifyOtp':      { auth: false, write: true, rate: true, rateGlobal: 150, fn: function (ctx, d) { return Auth.verifyOtp(d); } },
+  'auth.resetPassword':  { auth: false, write: true, rate: true, rateGlobal: 60, fn: function (ctx, d) { return Auth.resetPassword(d); } },
 
   'auth.me':             { allowMustChange: true, fn: function (ctx) { return Auth.me(ctx); } },
   'auth.logout':         { write: true, allowMustChange: true, fn: function (ctx) { return Auth.logout(ctx); } },
@@ -1951,8 +2150,9 @@ var ACTIONS = {
   'roles.list':          { perm: ['pengguna', ['K', 'L']], fn: function () { return Users.roles(); } },
   'divisions.list':      { fn: function () { return Users.divisions(); } },
 
-  'settings.get':        { perm: ['pengaturan', ['K', 'L']], fn: function () { return Settings.listForAdmin(); } },
-  'settings.update':     { write: true, perm: ['pengaturan', ['K']], fn: function (ctx, d) { return Settings.update(ctx, d); } },
+  'settings.get':        { fn: function (ctx) { if (!Perm.has(ctx.perms, 'pengaturan', ['K', 'L']) && !Perm.has(ctx.perms, 'kegiatan', ['K', 'L'])) throw new AppError('FORBIDDEN', 'Anda tidak memiliki izin untuk tindakan ini.'); return Settings.listForAdmin(ctx); } },
+  'settings.update':     { write: true, fn: function (ctx, d) { return Settings.update(ctx, d); } },
+  'members.setJabatan':  { write: true, perm: ['struktur', ['K']], fn: function (ctx, d) { return Users.setJabatan(ctx, d); } },
   'audit.list':          { perm: ['audit', ['K', 'L']], fn: function () { return Audit.list(100); } },
 
   'poc.sheetRoundtrip':  { write: true, idempotent: true, perm: ['uji', ['K', 'L']], fn: function (ctx) { return Poc.sheetRoundtrip(ctx); } },
@@ -1978,12 +2178,22 @@ var Router = {
     return data;
   },
 
-  rateLimit: function (action, device, max) {
-    var key = 'rl:' + action + ':' + String(device || 'anon').substring(0, 64);
+  /**
+   * Batas permintaan publik. Batas per perangkat memakai ID perangkat dari klien (bisa diganti penyerang),
+   * maka aksi sensitif juga punya batas GLOBAL per 10 menit (rateGlobal) sebagai pengaman kedua.
+   */
+  rateLimit: function (action, device, max, globalMax) {
     var cache = CacheService.getScriptCache();
+    var key = 'rl:' + action + ':' + String(device || 'anon').substring(0, 64);
     var n = parseInt(cache.get(key) || '0', 10);
     if (n >= (max || LIMITS.PUBLIC_RATE_PER_10MIN)) {
       throw new AppError('RATE_LIMITED', 'Terlalu banyak permintaan dari perangkat ini. Coba lagi dalam 10 menit.');
+    }
+    if (globalMax) {
+      var gkey = 'rlg:' + action;
+      var g = parseInt(cache.get(gkey) || '0', 10);
+      if (g >= globalMax) throw new AppError('RATE_LIMITED', 'Layanan sedang sangat sibuk. Coba lagi beberapa menit lagi.');
+      cache.put(gkey, String(g + 1), 600);
     }
     cache.put(key, String(n + 1), 600);
   },
@@ -2019,7 +2229,7 @@ var Router = {
           }
           if (def.perm) Perm.require(ctx, def.perm[0], def.perm[1]);
         } else if (def.rate) {
-          Router.rateLimit(req.action, req.device, def.rateMax);
+          Router.rateLimit(req.action, req.device, def.rateMax, def.rateGlobal);
         }
         return def.fn(ctx, data);
       };
@@ -2065,8 +2275,8 @@ function doGet(e) {
  *   backupSekarang()      Buat salinan spreadsheet ke folder Backup sekarang.
  *
  * Sebelum setup() pertama kali, isi Script Properties:
- *   ADMIN_PHONE  nomor WhatsApp Ketua/Admin (contoh 081234567890)
- *   ADMIN_NAME   nama lengkap Ketua/Admin
+ *   ADMIN_PHONE  nomor WhatsApp pengelola utama (akun pertama: role Admin + Ketua)
+ *   ADMIN_NAME   nama lengkap pengelola utama (hanya dipakai saat akun pertama dibuat; ubah nama berikutnya lewat menu Pengguna)
  */
 
 /** Divisi yang direncanakan (Dokumen Induk bagian 5). Bisa diubah kapan saja. */
@@ -2103,6 +2313,20 @@ function cekStatus() {
   return s;
 }
 
+/**
+ * Rapikan identitas akun pengelola utama dari editor Apps Script (tanpa nama tertulis di kode):
+ * akun dengan nomor ADMIN_PHONE diberi nama ADMIN_NAME, role sistem Admin + Ketua, dan jabatan Ketua.
+ * Kata sandi dan sesi tidak diubah. Semua perubahan masuk audit log.
+ */
+function aturAkunUtama() {
+  var phoneRaw = Util.getProp(PROP.ADMIN_PHONE);
+  var name = Util.getProp(PROP.ADMIN_NAME);
+  if (!phoneRaw || !name) throw new Error('Isi Script Properties ADMIN_PHONE dan ADMIN_NAME terlebih dahulu.');
+  var r = withLock(function () { return Setup.fixMainAccount(Util.normalizePhone(phoneRaw), name); });
+  Logger.log('Akun utama: ' + r.nama + ' · role sistem: ' + r.roles + ' · jabatan: ' + r.jabatan + (r.notes.length ? ' · diubah: ' + r.notes.join('; ') : ' · tidak ada perubahan'));
+  return r;
+}
+
 function resetSandiAdmin() {
   var phoneRaw = Util.getProp(PROP.ADMIN_PHONE);
   if (!phoneRaw) throw new Error('Isi Script Property ADMIN_PHONE terlebih dahulu.');
@@ -2120,6 +2344,28 @@ function resetSandiAdmin() {
 }
 
 var Setup = {
+  fixMainAccount: function (phone, name) {
+    var user = Auth.findUserByPhone(phone);
+    if (!user) throw new Error('Akun dengan ADMIN_PHONE tidak ditemukan.');
+    var member = Db.byId('Members', user.member_id);
+    var notes = [];
+    var nama = Util.requireText(name, 'Nama', 120);
+    var patch = {};
+    if (member.nama !== nama) { patch.nama = nama; notes.push('nama: ' + member.nama + ' → ' + nama); }
+    if ((member.jabatan || '') !== 'Ketua') { patch.jabatan = 'Ketua'; notes.push('jabatan: ' + (member.jabatan || '-') + ' → Ketua'); }
+    if (Object.keys(patch).length) Db.update('Members', member.id, patch, 'pemilik-skrip');
+    Perm.seedRoles('pemilik-skrip');
+    var roles = Users.parseRoles({ role_kodes: ['admin', 'ketua'].concat(Db.where('RoleAssignments', function (a) { return a.member_id === member.id; })
+      .map(function (a) { var x = Db.byId('Roles', a.role_id); return x && !x.sementara ? x.kode : ''; }).filter(Boolean)) });
+    var rc = Users.setRoles(null, member.id, roles, member.division_id);
+    if (rc.changed) notes.push('role sistem: ' + rc.before + ' → ' + rc.after);
+    Auth.invalidatePerms(member.id);
+    if (notes.length) Audit.log(null, 'akun_utama_dirapikan', 'Users', user.id, user.nomor_akun + ': ' + notes.join('; '));
+    try { CacheService.getScriptCache().remove('public_content'); } catch (e) { /* abaikan */ }
+    return { nama: nama, roles: rc.after, jabatan: 'Ketua', notes: notes };
+  },
+
+
   ensureSpreadsheet: function () {
     var props = Util.props();
     var id = props.getProperty(PROP.SPREADSHEET_ID);
@@ -2161,7 +2407,8 @@ var Setup = {
     if (!phone || !name) return { created: false, missing: 'Isi Script Properties ADMIN_PHONE dan ADMIN_NAME, lalu jalankan setup() lagi.' };
     var existing = Auth.findUserByPhone(Util.normalizePhone(phone));
     if (existing) return { created: false, missing: 'Nomor ADMIN_PHONE sudah dipakai akun lain.' };
-    var r = Users.createAccount(null, { nama: name, phone: phone, role_kode: 'admin', jabatan: 'Ketua' });
+    // Akun pertama: role sistem Admin + Ketua (dua role terpisah), jabatan kepanitiaan Ketua.
+    var r = Users.createAccount(null, { nama: name, phone: phone, role_kodes: ['admin', 'ketua'], jabatan: 'Ketua' });
     return { created: true, phone: r.user.phone_e164, temp: r.tempPassword };
   },
 
@@ -2181,6 +2428,7 @@ var Setup = {
       var divisions = Setup.ensureDivisions();
       var forms = Evaluation.seedForms();
       var admin = Setup.ensureFirstAdmin();
+      var migrasiRole = Perm.migrateRoles();
       Audit.log(null, 'setup', '', '', 'Setup dijalankan. Sheet baru: ' + schemaReport.created.length);
       return {
         summary: {
@@ -2198,6 +2446,7 @@ var Setup = {
           formulirEvaluasiDitambah: forms,
           trigger: Setup.installTriggers(),
           adminPertama: admin.created ? 'dibuat' : (admin.missing || 'sudah ada'),
+          migrasiRole: migrasiRole,
           mpwa: Mpwa.status()
         },
         adminTempPassword: admin.created ? admin.temp : '',
@@ -2264,7 +2513,7 @@ var Crud = {
   },
 
   levels: function (ctx, d) {
-    if (Perm.isAdmin(ctx)) return ['K'];
+    if (Perm.isSuper(ctx)) return ['K'];
     return ctx.perms[d.modul] || [];
   },
 
@@ -2528,7 +2777,7 @@ var AKUN_KAS = ['Tunai', 'Rekening Bendahara', 'E-wallet'];
 
 /** Hanya Admin atau Editor Publikasi yang boleh menerbitkan konten publik. */
 function requirePublisher(ctx) {
-  if (!Perm.isAdmin(ctx) && !Perm.has(ctx.perms, 'publikasi', ['K'])) {
+  if (!Perm.isSuper(ctx) && !Perm.has(ctx.perms, 'publikasi', ['K'])) {
     throw new AppError('FORBIDDEN', 'Hanya Admin atau Editor Publikasi yang boleh menerbitkan ke situs publik.');
   }
 }
@@ -3168,9 +3417,9 @@ var Finance = {
     return { status: 'Diverifikasi' };
   },
 
-  /** Ketua/Admin memutuskan: Disetujui, Ditolak, atau Perlu revisi. */
+  /** Ketua (izin keputusan) memutuskan: Disetujui, Ditolak, atau Perlu revisi. Admin sistem tidak otomatis berwenang. */
   decide: function (ctx, data) {
-    if (!Perm.isAdmin(ctx)) throw new AppError('FORBIDDEN', 'Persetujuan pengeluaran hanya oleh Ketua/Admin.');
+    if (!Perm.isKetua(ctx)) throw new AppError('FORBIDDEN', 'Persetujuan pengeluaran hanya oleh Ketua.');
     var e = Finance.expenseFor(ctx, data.id);
     var k = String(data.keputusan || '');
     if (['Disetujui', 'Ditolak', 'Perlu revisi'].indexOf(k) === -1) throw new AppError('BAD_REQUEST', 'Keputusan tidak valid.');
@@ -3481,7 +3730,7 @@ var Certificates = {
 
   formatNumber: function (urut, jenis) {
     var s = Settings.map();
-    var fmt = s.format_nomor_sertifikat || '{urut}/SERT/PKM-3A2/UTR/{bulan_romawi}/{tahun}';
+    var fmt = s.format_nomor_sertifikat || '{urut}/SERT-{jenis}/PKM-UNTARA/3A2/{bulan_romawi}/{tahun}';
     var ymd = s.tanggal_kegiatan || Util.todayWib();
     var month = parseInt(ymd.substring(5, 7), 10);
     return fmt.replace('{urut}', Util.pad(urut, 3)).replace('{bulan_romawi}', ROMAN[month - 1])
@@ -3802,8 +4051,15 @@ var PublicSite = {
         anggota: members.filter(function (m) { return m.division_id === d.id; }).map(function (m) { return { nama: m.nama, jabatan: m.jabatan }; })
       };
     }).filter(function (d) { return d.anggota.length || d.koordinator; });
+    // Pengurus inti dari JABATAN kepanitiaan (bukan role sistem). Hanya nama + jabatan.
+    var inti = [];
+    ['Ketua', 'Wakil Ketua', 'Sekretaris', 'Bendahara'].forEach(function (j) {
+      members.filter(function (m) { return String(m.jabatan || '').trim().toLowerCase() === j.toLowerCase(); })
+        .forEach(function (m) { inti.push({ nama: m.nama, jabatan: m.jabatan }); });
+    });
     var data = {
       settings: Settings.getPublic(),
+      inti: inti,
       struktur: divisions,
       agenda: Crud.activeRows({ sheet: 'Agenda' }).filter(function (a) { return a.publik; })
         .sort(function (a, b) { return a.mulai < b.mulai ? -1 : 1; })
@@ -3884,7 +4140,7 @@ var Dashboard = {
     out.panitia = { aktif: refs.members.length, divisi: refs.divisions.length };
 
     // Tugas: sesuai hak lihat pengguna.
-    var canTasks = Perm.isAdmin(ctx) || (ctx.perms.tugas || []).length;
+    var canTasks = Perm.isSuper(ctx) || (ctx.perms.tugas || []).length;
     if (canTasks) {
       var tasks = Crud.list(ctx, 'tugas').filter(function (t) { return t.status !== 'Dibatalkan'; });
       var today = Util.todayWib();
@@ -3907,6 +4163,14 @@ var Dashboard = {
         }).filter(function (x) { return x.total; })
       };
     }
+    // Tugas milik pengguna sendiri (PIC), untuk kartu "Tugas saya" di dashboard.
+    var me = ctx.member ? ctx.member.id : '';
+    var todayMe = Util.todayWib();
+    out.tugasSaya = !me ? [] : Crud.activeRows({ sheet: 'Tasks' })
+      .filter(function (t) { return t.pic_member_id === me && t.status !== 'Selesai' && t.status !== 'Dibatalkan'; })
+      .sort(function (a, b) { return (a.tenggat || '9999') < (b.tenggat || '9999') ? -1 : 1; })
+      .slice(0, 6)
+      .map(function (t) { return { id: t.id, judul: t.judul, tenggat: t.tenggat || '', status: t.status, prioritas: t.prioritas || '', terlambat: !!(t.tenggat && t.tenggat < todayMe) }; });
     var nowIso = Util.nowIso();
     out.agenda = Crud.activeRows({ sheet: 'Agenda' }).filter(function (a) { return a.mulai >= nowIso || (a.selesai && a.selesai >= nowIso); })
       .sort(function (a, b) { return a.mulai < b.mulai ? -1 : 1; }).slice(0, 4)
@@ -3942,7 +4206,7 @@ var Dashboard = {
     // Eskalasi: koordinator melihat tugas divisinya yang terlambat >= 1 hari; Ketua melihat >= 3 hari.
     var divs = Crud.refs().divisions;
     var myDiv = divs.filter(function (d) { return d.coordinator_member_id === memberId; }).map(function (d) { return d.id; });
-    var isAdmin = Perm.isAdmin(ctx);
+    var isKetua = Perm.isKetua(ctx);
     var escCoord = 0, escAdmin = 0;
     Crud.activeRows({ sheet: 'Tasks' }).forEach(function (t) {
       if (!t.tenggat || t.status === 'Selesai' || t.status === 'Dibatalkan') return;
@@ -3951,7 +4215,7 @@ var Dashboard = {
       if (late >= 3) escAdmin++;
     });
     if (escCoord) list.push({ id: 'esc-k-' + today + '-' + escCoord, level: 'warn', judul: 'Eskalasi divisi', isi: escCoord + ' tugas di divisi Anda terlambat.', link: 'tugas' });
-    if (isAdmin && escAdmin) list.push({ id: 'esc-a-' + today + '-' + escAdmin, level: 'err', judul: 'Eskalasi ke Ketua', isi: escAdmin + ' tugas terlambat 3 hari atau lebih.', link: 'tugas' });
+    if (isKetua && escAdmin) list.push({ id: 'esc-a-' + today + '-' + escAdmin, level: 'err', judul: 'Eskalasi ke Ketua', isi: escAdmin + ' tugas terlambat 3 hari atau lebih.', link: 'tugas' });
 
     Crud.activeRows({ sheet: 'Agenda' }).forEach(function (a) {
       var d = Dashboard.ymdOf(a.mulai);
@@ -3961,11 +4225,11 @@ var Dashboard = {
       }
     });
     var exp = Crud.activeRows({ sheet: 'Expenses' });
-    if (isAdmin) {
+    if (isKetua) {
       var waitDecision = exp.filter(function (e) { return ['Diajukan', 'Diverifikasi'].indexOf(e.status_pengajuan) !== -1; }).length;
       if (waitDecision) list.push({ id: 'exp-dec-' + waitDecision + '-' + today, level: 'warn', judul: 'Menunggu persetujuan', isi: waitDecision + ' pengajuan pengeluaran perlu keputusan Anda.', link: 'keuangan' });
     }
-    if (Perm.has(ctx.perms, 'keuangan', ['K']) && !isAdmin) {
+    if (Perm.has(ctx.perms, 'keuangan', ['K']) && !isKetua) {
       var waitVerify = exp.filter(function (e) { return e.status_pengajuan === 'Diajukan'; }).length;
       if (waitVerify) list.push({ id: 'exp-ver-' + waitVerify + '-' + today, level: 'warn', judul: 'Perlu verifikasi', isi: waitVerify + ' pengajuan pengeluaran menunggu verifikasi.', link: 'keuangan' });
     }
@@ -3975,7 +4239,7 @@ var Dashboard = {
     }
     exp.filter(function (e) { return Crud.isOwn(ctx, Crud.def('pengeluaran'), e) && ['Ditolak', 'Perlu revisi'].indexOf(e.status_pengajuan) !== -1; })
       .forEach(function (e) { list.push({ id: 'exp-own-' + e.id + '-' + e.status_pengajuan, level: 'warn', judul: 'Pengajuan ' + e.status_pengajuan.toLowerCase(), isi: e.penerima + ' Rp' + Number(e.nominal).toLocaleString('id-ID'), link: 'keuangan' }); });
-    if (isAdmin || Perm.has(ctx.perms, 'publikasi', ['K'])) {
+    if (Perm.has(ctx.perms, 'publikasi', ['K'])) {
       var pend = Crud.activeRows({ sheet: 'Materials' }).filter(function (m) { return m.status_publikasi === 'Diajukan'; }).length +
         Crud.activeRows({ sheet: 'Media' }).filter(function (m) { return m.status_publikasi === 'Diajukan'; }).length;
       if (pend) list.push({ id: 'pub-' + pend + '-' + today, level: 'info', judul: 'Konten menunggu persetujuan', isi: pend + ' materi/dokumentasi diajukan untuk situs publik.', link: 'materi' });
@@ -4027,14 +4291,14 @@ var Reports = {
   allowed: function (ctx, jenis) {
     var t = REPORT_TYPES[jenis];
     if (!t) throw new AppError('BAD_REQUEST', 'Jenis laporan tidak dikenal.');
-    if (!Perm.isAdmin(ctx) && !Perm.has(ctx.perms, t.perm[0], t.perm[1])) throw new AppError('FORBIDDEN', 'Anda tidak memiliki akses ke laporan ini.');
+    if (!Perm.isSuper(ctx) && !Perm.has(ctx.perms, t.perm[0], t.perm[1])) throw new AppError('FORBIDDEN', 'Anda tidak memiliki akses ke laporan ini.');
     return t;
   },
 
   types: function (ctx) {
     return Object.keys(REPORT_TYPES).filter(function (k) {
       var t = REPORT_TYPES[k];
-      return Perm.isAdmin(ctx) || Perm.has(ctx.perms, t.perm[0], t.perm[1]);
+      return Perm.isSuper(ctx) || Perm.has(ctx.perms, t.perm[0], t.perm[1]);
     }).map(function (k) { return { jenis: k, label: REPORT_TYPES[k].label }; });
   },
 
@@ -4180,14 +4444,14 @@ var Reports = {
       case 'akhir':
         sections = [].concat(Reports.sIdentitas(), Reports.sKepanitiaan(), Reports.sTimeline(), Reports.sRundown(), Reports.sDokumen(),
           Reports.sPeserta().slice(0, 3), Reports.sKonsumsi(), Reports.sPerlengkapan(),
-          Perm.isAdmin(ctx) || Perm.has(ctx.perms, 'keuangan', ['K', 'L']) ? Reports.sKeuangan(ctx) : [section('Laporan keuangan', ['Bagian ini hanya dapat disusun oleh Ketua/Bendahara.'], null)],
+          Perm.has(ctx.perms, 'keuangan', ['K', 'L']) ? Reports.sKeuangan(ctx) : [section('Laporan keuangan', ['Bagian ini hanya dapat disusun oleh pemegang izin keuangan (Ketua/Bendahara).'], null)],
           Reports.sEvaluasi(ctx), Reports.sDokumentasi());
         break;
     }
     return {
-      jenis: jenis, title: t.label, subtitle: (s.judul_kegiatan || 'Kegiatan PKM 3A2') + ' · ' + (s.perguruan_tinggi || ''),
+      jenis: jenis, title: t.label, subtitle: (s.judul_kegiatan || 'Kegiatan PKM-UNTARA') + ' · ' + (s.perguruan_tinggi || ''),
       generatedAt: Util.nowIso(), generatedBy: ctx.member ? ctx.member.nama : '', sections: sections,
-      catatan: 'Disusun otomatis dari database Sistem Manajemen PKM 3A2. Angka wajib diperiksa sebelum laporan diserahkan.'
+      catatan: 'Disusun otomatis dari database PKM-UNTARA. Angka wajib diperiksa sebelum laporan diserahkan.'
     };
   },
 
@@ -4276,8 +4540,8 @@ var Reports = {
     var next = String(data.status || '');
     var flow = { Draf: ['Diperiksa'], Diperiksa: ['Disetujui', 'Draf'], Disetujui: ['Final', 'Draf'], Final: [] };
     if ((flow[r.status] || []).indexOf(next) === -1) throw new AppError('CONFLICT', 'Status ' + r.status + ' tidak bisa diubah menjadi ' + next + '.');
-    if (next === 'Diperiksa' && !Perm.isAdmin(ctx) && !Perm.has(ctx.perms, 'laporan', ['K'])) throw new AppError('FORBIDDEN', 'Pemeriksaan oleh Sekretariat/Admin.');
-    if ((next === 'Disetujui' || next === 'Final') && !Perm.isAdmin(ctx)) throw new AppError('FORBIDDEN', 'Persetujuan laporan oleh Ketua/Admin.');
+    if (next === 'Diperiksa' && !Perm.has(ctx.perms, 'laporan', ['K'])) throw new AppError('FORBIDDEN', 'Pemeriksaan oleh Sekretariat/Ketua (izin laporan).');
+    if ((next === 'Disetujui' || next === 'Final') && !Perm.isKetua(ctx)) throw new AppError('FORBIDDEN', 'Persetujuan laporan oleh Ketua.');
     var patch = { status: next };
     if (next === 'Diperiksa') patch.diperiksa_oleh = ctx.member ? ctx.member.nama : '';
     if (next === 'Disetujui') patch.disetujui_oleh = ctx.member ? ctx.member.nama : '';
@@ -4367,12 +4631,12 @@ var Jobs = {
     var id = Util.getProp(PROP.SPREADSHEET_ID);
     if (!id) throw new AppError('NOT_CONFIGURED', 'Database belum disiapkan.');
     var folder = Drive.folder('backup');
-    var name = 'Backup PKM 3A2 ' + Util.todayWib() + ' ' + Util.nowHmWib().replace(':', '');
+    var name = 'Backup PKM-UNTARA ' + Util.todayWib() + ' ' + Util.nowHmWib().replace(':', '');
     var copy = DriveApp.getFileById(id).makeCopy(name, folder);
     // Simpan 14 cadangan terbaru, sisanya ke Sampah (bisa dipulihkan 30 hari).
     var files = [];
     var it = folder.getFiles();
-    while (it.hasNext()) { var f = it.next(); if (f.getName().indexOf('Backup PKM 3A2') === 0) files.push(f); }
+    while (it.hasNext()) { var f = it.next(); var nm = f.getName(); if (nm.indexOf('Backup PKM-UNTARA') === 0 || nm.indexOf('Backup PKM 3A2') === 0) files.push(f); }
     files.sort(function (a, b) { return b.getDateCreated().getTime() - a.getDateCreated().getTime(); });
     var removed = 0;
     files.slice(BACKUP_KEEP).forEach(function (f) { f.setTrashed(true); removed++; });
@@ -4444,7 +4708,7 @@ var Docs = {
     var ymd = d.tanggal || Util.todayWib();
     var kode = DOC_KODE[d.kategori] || 'LL';
     var urut = Db.nextCounter('surat', '', ymd.substring(0, 4));
-    var nomor = (s.format_nomor_surat || '{urut}/{kategori}/PKM-3A2/UTR/{bulan_romawi}/{tahun}')
+    var nomor = (s.format_nomor_surat || '{urut}/{kategori}/PKM-UNTARA/3A2/{bulan_romawi}/{tahun}')
       .replace('{urut}', Util.pad(urut, 3)).replace('{kategori}', kode)
       .replace('{bulan_romawi}', ROMAN[parseInt(ymd.substring(5, 7), 10) - 1]).replace('{tahun}', ymd.substring(0, 4));
     Db.update('Documents', d.id, { nomor_surat: nomor }, ctx.user.id);
@@ -4498,7 +4762,7 @@ var Duty = {
 };
 
 function anyPerm(ctx, modules) {
-  if (Perm.isAdmin(ctx)) return true;
+  if (Perm.isSuper(ctx)) return true;
   for (var i = 0; i < modules.length; i++) if ((ctx.perms[modules[i]] || []).length) return true;
   throw new AppError('FORBIDDEN', 'Anda tidak memiliki izin untuk modul ini.');
 }
@@ -4558,14 +4822,14 @@ function anyPerm(ctx, modules) {
     'certificates.list':    { perm: ['sertifikat', ['K', 'L']], fn: function (c, d) { return Certificates.list(c, d); } },
     'certificates.revoke':  { write: true, perm: ['sertifikat', ['K']], fn: function (c, d) { return Certificates.revoke(c, d); } },
     'certificates.design':  { perm: ['sertifikat', ['K', 'L']], fn: function () { return Certificates.design(); } },
-    'certificates.verify':  { auth: false, rate: true, fn: function (c, d) { return Certificates.verify(d); } },
+    'certificates.verify':  { auth: false, rate: true, rateGlobal: 400, fn: function (c, d) { return Certificates.verify(d); } },
 
     // Evaluasi, kuis, situs publik
     'evaluation.public':         { auth: false, fn: function () { return Evaluation.publicForm(); } },
-    'evaluation.submit':         { auth: false, write: true, rate: true, fn: function (c, d) { return Evaluation.submitPublic(d); } },
+    'evaluation.submit':         { auth: false, write: true, rate: true, rateGlobal: 800, fn: function (c, d) { return Evaluation.submitPublic(d); } },
     'evaluation.panitiaForm':    { fn: function (c) { return Evaluation.panitiaForm(c); } },
     'evaluation.submitPanitia':  { write: true, fn: function (c, d) { return Evaluation.submitPanitia(c, d); } },
-    'evaluation.submitInternal': { write: true, fn: function (c, d) { anyPerm(c, ['evaluasi', 'peserta']); if (!Perm.isAdmin(c) && !Perm.has(c.perms, 'evaluasi', ['K']) && !Perm.has(c.perms, 'peserta', ['K'])) throw new AppError('FORBIDDEN', 'Tidak ada izin.'); return Evaluation.submitInternal(c, d); } },
+    'evaluation.submitInternal': { write: true, fn: function (c, d) { anyPerm(c, ['evaluasi', 'peserta']); if (!Perm.isSuper(c) && !Perm.has(c.perms, 'evaluasi', ['K']) && !Perm.has(c.perms, 'peserta', ['K'])) throw new AppError('FORBIDDEN', 'Tidak ada izin.'); return Evaluation.submitInternal(c, d); } },
     'evaluation.results':        { perm: ['evaluasi', ['K', 'L']], fn: function (c, d) { return Evaluation.results(c, d); } },
     'quiz.banks':                { auth: false, fn: function () { return Quiz.banks(); } },
     'quiz.practice':             { auth: false, fn: function (c, d) { return Quiz.practice(d); } },
@@ -4749,7 +5013,11 @@ var Game = {
     Game.put(row.id, 'st', st);
     Game.cache().put('gp:' + pin, row.id, GAME_TTL);
     Audit.log(ctx, 'game_dibuat', 'GameSessions', row.id, judul + ' (' + mode + ', ' + qs.length + ' soal)');
-    return Game.hostView(ctx, { sid: row.id });
+    var view = Game.hostView(ctx, { sid: row.id });
+    // Soal berjenis Latihan tampil di situs publik (Kuis & permainan) BESERTA kuncinya.
+    var publik = rows.slice(0, maks).filter(function (q) { return q.jenis === 'Latihan'; }).length;
+    if (publik) view.peringatan = publik + ' dari ' + qs.length + ' soal berjenis Latihan, sehingga soal dan kuncinya bisa dilihat siapa saja di halaman Kuis & permainan. Untuk game berhadiah, pakai bank soal berjenis Pre-test/Post-test.';
+    return view;
   },
 
   hostView: function (ctx, d) {
@@ -5090,7 +5358,7 @@ var Game = {
     'game.results': { fn: function (c, d) { return Game.results(c, d); } },
     'game.wheelNames': { fn: function (c) { return Game.wheelNames(c); } },
     // publik (tanpa login)
-    'game.join':    { auth: false, write: true, rate: true, fn: function (c, d) { return Game.join(d); } },
+    'game.join':    { auth: false, write: true, rate: true, rateGlobal: 900, fn: function (c, d) { return Game.join(d); } },
     'game.state':   { auth: false, rate: true, rateMax: GAME_STATE_RATE, fn: function (c, d) { return Game.playerState(d); } },
     'game.answer':  { auth: false, rate: true, rateMax: GAME_STATE_RATE, fn: function (c, d) { return Game.answer(d); } }
   };

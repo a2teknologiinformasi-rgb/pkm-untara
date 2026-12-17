@@ -1,3 +1,8 @@
+/*!
+ * PKM-UNTARA Management System — Copyright (c) 2026 Fatur Rizky Fahriansyah. All rights reserved.
+ * Proprietary software, see LICENSE. No reproduction, redistribution, commercial exploitation, or claim of
+ * authorship without prior written permission, except as otherwise permitted by applicable law.
+ */
 /**
  * Server lokal untuk menguji frontend terhadap backend yang sama (dengan simulasi layanan Google).
  *   node tests/server.js            -> http://localhost:8787  (kata sandi awal admin tampil di terminal)
@@ -45,7 +50,7 @@ function start(port = 8787, opts = {}) {
     }
     if (url.pathname === '/assets/js/config.js') {
       res.writeHead(200, { 'Content-Type': TYPES['.js'] });
-      res.end("export const CONFIG = { API_URL: '/api', APP_NAME: 'Sistem Manajemen PKM 3A2', REQUEST_TIMEOUT_MS: 30000 };");
+      res.end("export const CONFIG = { API_URL: '/api', APP_NAME: 'PKM-UNTARA', REQUEST_TIMEOUT_MS: 30000 };");
       return;
     }
     let p = path.normalize(decodeURIComponent(url.pathname)).replace(/^(\.\.[/\\])+/, '');

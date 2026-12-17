@@ -1,3 +1,8 @@
+/*!
+ * PKM-UNTARA Management System — Copyright (c) 2026 Fatur Rizky Fahriansyah. All rights reserved.
+ * Proprietary software, see LICENSE. No reproduction, redistribution, commercial exploitation, or claim of
+ * authorship without prior written permission, except as otherwise permitted by applicable law.
+ */
 /**
  * Keuangan: ringkasan, iuran bertahap, pembayaran, pemasukan, pengeluaran (pengajuan -> verifikasi -> persetujuan -> pembayaran),
  * anggaran vs realisasi, rekonsiliasi kas.
@@ -103,7 +108,7 @@ const TABS = {
   },
 
   async pengeluaran(box, ctx, manage) {
-    const isAdmin = ctx.isAdmin;
+    const isKetua = ctx.isKetua; // persetujuan pengeluaran = kewenangan Ketua, bukan Admin sistem
     await crudPage(box, {
       entity: 'pengeluaran', title: 'Pengeluaran', folder: 'keuangan', filters: ['status_pengajuan', 'status_pembayaran', 'budget_id'],
       desc: 'Alur: Draf → Diajukan → Diverifikasi Bendahara → Disetujui Ketua → Dibayar (wajib nota/kuitansi).',
@@ -112,7 +117,7 @@ const TABS = {
       actions: [
         { label: 'Kirim pengajuan', show: (r) => ['Draf', 'Perlu revisi'].includes(r.status_pengajuan) && r._canEdit, run: async (row, reload) => { await api('finance.submit', { id: row.id }); toast('Pengajuan dikirim.', 'ok'); reload(); } },
         { label: 'Verifikasi', show: (r) => manage && r.status_pengajuan === 'Diajukan', run: async (row, reload) => { await api('finance.verify', { id: row.id }); toast('Diverifikasi.', 'ok'); reload(); } },
-        { label: 'Putuskan', show: (r) => isAdmin && ['Diajukan', 'Diverifikasi'].includes(r.status_pengajuan), run: (row, reload) => decide(row, reload) },
+        { label: 'Putuskan', show: (r) => isKetua && ['Diajukan', 'Diverifikasi'].includes(r.status_pengajuan), run: (row, reload) => decide(row, reload) },
         { label: 'Catat dibayar', show: (r) => manage && r.status_pengajuan === 'Disetujui' && r.status_pembayaran === 'Belum dibayar', run: (row, reload) => pay(row, reload) },
         { label: 'Bukti', show: (r) => (r.bukti_file_ids || []).length > 0, run: (row) => openFiles(row.bukti_file_ids) },
         { label: 'Riwayat', run: (row) => history(row) }

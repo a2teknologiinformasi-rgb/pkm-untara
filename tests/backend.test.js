@@ -1,3 +1,8 @@
+/*!
+ * PKM-UNTARA Management System — Copyright (c) 2026 Fatur Rizky Fahriansyah. All rights reserved.
+ * Proprietary software, see LICENSE. No reproduction, redistribution, commercial exploitation, or claim of
+ * authorship without prior written permission, except as otherwise permitted by applicable law.
+ */
 /**
  * Uji backend dengan simulasi layanan Google (tests/gas-mock.js).
  * Jalankan: node tests/backend.test.js

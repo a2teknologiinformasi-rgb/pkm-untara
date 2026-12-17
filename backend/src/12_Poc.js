@@ -10,7 +10,7 @@ var Poc = {
     try { configured.drive = !!Util.getProp(PROP.FOLDERS_JSON); } catch (e) {}
     try { configured.pepper = !!Util.getProp(PROP.PEPPER); } catch (e) {}
     try { configured.mpwa = Mpwa.status().configured; } catch (e) {}
-    return { app: APP.NAME, version: APP.VERSION, serverTime: Util.nowIso(), configured: configured };
+    return { app: APP.NAME, version: APP.VERSION, developer: APP.DEVELOPER, serverTime: Util.nowIso(), configured: configured };
   },
 
   /** Uji 2: tulis satu baris ke _PocLog lalu baca ulang dari Sheets (bukan dari cache). */

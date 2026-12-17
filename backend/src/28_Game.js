@@ -152,7 +152,11 @@ var Game = {
     Game.put(row.id, 'st', st);
     Game.cache().put('gp:' + pin, row.id, GAME_TTL);
     Audit.log(ctx, 'game_dibuat', 'GameSessions', row.id, judul + ' (' + mode + ', ' + qs.length + ' soal)');
-    return Game.hostView(ctx, { sid: row.id });
+    var view = Game.hostView(ctx, { sid: row.id });
+    // Soal berjenis Latihan tampil di situs publik (Kuis & permainan) BESERTA kuncinya.
+    var publik = rows.slice(0, maks).filter(function (q) { return q.jenis === 'Latihan'; }).length;
+    if (publik) view.peringatan = publik + ' dari ' + qs.length + ' soal berjenis Latihan, sehingga soal dan kuncinya bisa dilihat siapa saja di halaman Kuis & permainan. Untuk game berhadiah, pakai bank soal berjenis Pre-test/Post-test.';
+    return view;
   },
 
   hostView: function (ctx, d) {
@@ -493,7 +497,7 @@ var Game = {
     'game.results': { fn: function (c, d) { return Game.results(c, d); } },
     'game.wheelNames': { fn: function (c) { return Game.wheelNames(c); } },
     // publik (tanpa login)
-    'game.join':    { auth: false, write: true, rate: true, fn: function (c, d) { return Game.join(d); } },
+    'game.join':    { auth: false, write: true, rate: true, rateGlobal: 900, fn: function (c, d) { return Game.join(d); } },
     'game.state':   { auth: false, rate: true, rateMax: GAME_STATE_RATE, fn: function (c, d) { return Game.playerState(d); } },
     'game.answer':  { auth: false, rate: true, rateMax: GAME_STATE_RATE, fn: function (c, d) { return Game.answer(d); } }
   };

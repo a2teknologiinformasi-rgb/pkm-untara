@@ -1,26 +1,42 @@
 <!DOCTYPE html>
+<!--
+  PKM-UNTARA Management System
+  Copyright (c) 2026 Fatur Rizky Fahriansyah. All rights reserved.
+  No permission is granted to reproduce, redistribute, commercially exploit, or claim authorship of this project
+  without prior written permission from the copyright holder, except as otherwise permitted by applicable law.
+-->
 <html lang="id">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob: https://drive.google.com https://*.googleusercontent.com; frame-src https://www.youtube-nocookie.com; connect-src 'self' https://script.google.com https://script.googleusercontent.com; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="referrer" content="strict-origin-when-cross-origin">
-  <meta name="theme-color" content="#ffffff">
-  <meta name="description" content="Informasi kegiatan Pengabdian kepada Masyarakat kelas 3A2 Teknologi Informasi, Universitas Tangerang Raya.">
-  <title>PKM 3A2 · Universitas Tangerang Raya</title>
+  <meta name="author" content="Fatur Rizky Fahriansyah">
+  <meta name="copyright" content="© Fatur Rizky Fahriansyah. All rights reserved.">
+  <meta name="theme-color" content="#002e7b">
+  <meta name="description" content="PKM-UNTARA — Pengabdian Kepada Masyarakat Universitas Tangerang Raya. Informasi kegiatan, materi edukasi, game kuis, dokumentasi, evaluasi, dan verifikasi sertifikat.">
+  <title>PKM-UNTARA · Pengabdian Kepada Masyarakat Universitas Tangerang Raya</title>
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="icon" href="assets/img/icon-192.png">
+  <link rel="icon" href="assets/img/logo-mark.png">
   <link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">
   <link rel="stylesheet" href="assets/css/app.css">
   <script type="module" src="assets/js/public.js"></script>
 </head>
-<body>
+<body class="pub">
+  <a class="skip" href="#p-main">Lewati ke konten</a>
   <header class="pub-header">
-    <a class="brand" href="#/beranda"><span class="brand-mark">3A2</span><span id="p-nama">PKM 3A2</span></a>
+    <a class="brand" href="#/beranda"><img class="brand-logo" src="assets/img/logo-mark.png" alt="" width="40" height="40"><span class="brand-text"><strong id="p-nama">PKM-UNTARA</strong><small>Pengabdian Kepada Masyarakat · Universitas Tangerang Raya</small></span></a>
     <a class="btn secondary small" href="app/">Masuk panitia</a>
   </header>
   <nav class="pub-nav" id="p-nav" aria-label="Menu situs"></nav>
-  <main id="p-main"><section class="pub-section"><div class="inner"><div class="skeleton"></div><div class="skeleton"></div></div></section></main>
-  <footer class="pub-footer"><p class="mb-0" id="p-footer">Universitas Tangerang Raya</p></footer>
+  <main id="p-main" tabindex="-1"><section class="pub-section"><div class="inner"><div class="skeleton"></div><div class="skeleton"></div></div></section></main>
+  <footer class="pub-footer">
+    <div class="foot-inner">
+      <div class="foot-brand"><img src="assets/img/logo-mark.png" alt="" width="48" height="48"><div><strong>PKM-UNTARA</strong><span>Sistem Manajemen Pengabdian Kepada Masyarakat — Universitas Tangerang Raya</span></div></div>
+      <p class="mb-0" id="p-footer">Universitas Tangerang Raya</p>
+      <p class="foot-links mb-0"><a href="#/sertifikat">Cek sertifikat</a><a href="#/tentang">Tentang sistem</a><a href="#/kontak">Kontak</a><a href="app/">Masuk panitia</a></p>
+      <div id="p-credit"><div class="credit credit-pub"><div class="credit-dev">Developed &amp; Designed by <a href="#/tentang" class="dev-name">Fatur Rizky Fahriansyah</a></div><div class="credit-copy"><span data-copyright>© 2026 Fatur Rizky Fahriansyah. All Rights Reserved.</span></div></div></div>
+    </div>
+  </footer>
 </body>
 </html>

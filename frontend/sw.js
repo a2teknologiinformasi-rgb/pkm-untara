@@ -1,20 +1,26 @@
+/*!
+ * PKM-UNTARA Management System — Copyright (c) 2026 Fatur Rizky Fahriansyah. All rights reserved.
+ * Proprietary software, see LICENSE. No reproduction, redistribution, commercial exploitation, or claim of
+ * authorship without prior written permission, except as otherwise permitted by applicable law.
+ */
 /**
- * Service worker Sistem Manajemen PKM 3A2.
+ * Service worker PKM-UNTARA.
  * Strategi: network-first untuk berkas aplikasi (selalu versi terbaru saat online),
  * jatuh ke cache saat offline. Permintaan API (Apps Script) TIDAK pernah di-cache.
  * Naikkan VERSION setiap rilis agar cache lama dibersihkan.
  */
-const VERSION = 'pkm3a2-v1.1.0';
+const VERSION = 'pkm-untara-v1.3.0';
 const CORE = [
   './', './index.html', './app/', './app/index.html', './manifest.webmanifest',
   './assets/css/app.css',
-  './assets/js/config.js', './assets/js/api.js', './assets/js/ui.js', './assets/js/app.js', './assets/js/pwa.js',
+  './assets/js/config.js', './assets/js/api.js', './assets/js/ui.js', './assets/js/brand.js', './assets/js/app.js', './assets/js/pwa.js',
   './assets/js/offline.js', './assets/js/crud.js', './assets/js/poc.js', './assets/js/public.js',
   './assets/js/game-ui.js', './assets/js/game-player.js', './assets/js/minigames.js', './assets/js/views/game.js',
   './assets/js/views/beranda.js', './assets/js/views/kepanitiaan.js', './assets/js/views/keuangan.js',
   './assets/js/views/harih.js', './assets/js/views/edukasi.js', './assets/js/views/hasil.js', './assets/js/views/sistem.js',
   './assets/vendor/qrcode.js', './assets/vendor/pdf-lib.esm.min.js',
-  './assets/img/icon-192.png', './assets/img/icon-512.png', './assets/img/apple-touch-icon.png'
+  './assets/img/icon-192.png', './assets/img/icon-512.png', './assets/img/apple-touch-icon.png',
+  './assets/img/icon-maskable-512.png', './assets/img/logo-mark.png', './assets/img/logo-pkm-untara.png'
 ];
 
 self.addEventListener('install', (event) => {

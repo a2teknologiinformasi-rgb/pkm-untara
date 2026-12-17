@@ -9,8 +9,8 @@
  *   backupSekarang()      Buat salinan spreadsheet ke folder Backup sekarang.
  *
  * Sebelum setup() pertama kali, isi Script Properties:
- *   ADMIN_PHONE  nomor WhatsApp Ketua/Admin (contoh 081234567890)
- *   ADMIN_NAME   nama lengkap Ketua/Admin
+ *   ADMIN_PHONE  nomor WhatsApp pengelola utama (akun pertama: role Admin + Ketua)
+ *   ADMIN_NAME   nama lengkap pengelola utama (hanya dipakai saat akun pertama dibuat; ubah nama berikutnya lewat menu Pengguna)
  */
 
 /** Divisi yang direncanakan (Dokumen Induk bagian 5). Bisa diubah kapan saja. */
@@ -47,6 +47,20 @@ function cekStatus() {
   return s;
 }
 
+/**
+ * Rapikan identitas akun pengelola utama dari editor Apps Script (tanpa nama tertulis di kode):
+ * akun dengan nomor ADMIN_PHONE diberi nama ADMIN_NAME, role sistem Admin + Ketua, dan jabatan Ketua.
+ * Kata sandi dan sesi tidak diubah. Semua perubahan masuk audit log.
+ */
+function aturAkunUtama() {
+  var phoneRaw = Util.getProp(PROP.ADMIN_PHONE);
+  var name = Util.getProp(PROP.ADMIN_NAME);
+  if (!phoneRaw || !name) throw new Error('Isi Script Properties ADMIN_PHONE dan ADMIN_NAME terlebih dahulu.');
+  var r = withLock(function () { return Setup.fixMainAccount(Util.normalizePhone(phoneRaw), name); });
+  Logger.log('Akun utama: ' + r.nama + ' · role sistem: ' + r.roles + ' · jabatan: ' + r.jabatan + (r.notes.length ? ' · diubah: ' + r.notes.join('; ') : ' · tidak ada perubahan'));
+  return r;
+}
+
 function resetSandiAdmin() {
   var phoneRaw = Util.getProp(PROP.ADMIN_PHONE);
   if (!phoneRaw) throw new Error('Isi Script Property ADMIN_PHONE terlebih dahulu.');
@@ -64,6 +78,28 @@ function resetSandiAdmin() {
 }
 
 var Setup = {
+  fixMainAccount: function (phone, name) {
+    var user = Auth.findUserByPhone(phone);
+    if (!user) throw new Error('Akun dengan ADMIN_PHONE tidak ditemukan.');
+    var member = Db.byId('Members', user.member_id);
+    var notes = [];
+    var nama = Util.requireText(name, 'Nama', 120);
+    var patch = {};
+    if (member.nama !== nama) { patch.nama = nama; notes.push('nama: ' + member.nama + ' → ' + nama); }
+    if ((member.jabatan || '') !== 'Ketua') { patch.jabatan = 'Ketua'; notes.push('jabatan: ' + (member.jabatan || '-') + ' → Ketua'); }
+    if (Object.keys(patch).length) Db.update('Members', member.id, patch, 'pemilik-skrip');
+    Perm.seedRoles('pemilik-skrip');
+    var roles = Users.parseRoles({ role_kodes: ['admin', 'ketua'].concat(Db.where('RoleAssignments', function (a) { return a.member_id === member.id; })
+      .map(function (a) { var x = Db.byId('Roles', a.role_id); return x && !x.sementara ? x.kode : ''; }).filter(Boolean)) });
+    var rc = Users.setRoles(null, member.id, roles, member.division_id);
+    if (rc.changed) notes.push('role sistem: ' + rc.before + ' → ' + rc.after);
+    Auth.invalidatePerms(member.id);
+    if (notes.length) Audit.log(null, 'akun_utama_dirapikan', 'Users', user.id, user.nomor_akun + ': ' + notes.join('; '));
+    try { CacheService.getScriptCache().remove('public_content'); } catch (e) { /* abaikan */ }
+    return { nama: nama, roles: rc.after, jabatan: 'Ketua', notes: notes };
+  },
+
+
   ensureSpreadsheet: function () {
     var props = Util.props();
     var id = props.getProperty(PROP.SPREADSHEET_ID);
@@ -105,7 +141,8 @@ var Setup = {
     if (!phone || !name) return { created: false, missing: 'Isi Script Properties ADMIN_PHONE dan ADMIN_NAME, lalu jalankan setup() lagi.' };
     var existing = Auth.findUserByPhone(Util.normalizePhone(phone));
     if (existing) return { created: false, missing: 'Nomor ADMIN_PHONE sudah dipakai akun lain.' };
-    var r = Users.createAccount(null, { nama: name, phone: phone, role_kode: 'admin', jabatan: 'Ketua' });
+    // Akun pertama: role sistem Admin + Ketua (dua role terpisah), jabatan kepanitiaan Ketua.
+    var r = Users.createAccount(null, { nama: name, phone: phone, role_kodes: ['admin', 'ketua'], jabatan: 'Ketua' });
     return { created: true, phone: r.user.phone_e164, temp: r.tempPassword };
   },
 
@@ -125,6 +162,7 @@ var Setup = {
       var divisions = Setup.ensureDivisions();
       var forms = Evaluation.seedForms();
       var admin = Setup.ensureFirstAdmin();
+      var migrasiRole = Perm.migrateRoles();
       Audit.log(null, 'setup', '', '', 'Setup dijalankan. Sheet baru: ' + schemaReport.created.length);
       return {
         summary: {
@@ -142,6 +180,7 @@ var Setup = {
           formulirEvaluasiDitambah: forms,
           trigger: Setup.installTriggers(),
           adminPertama: admin.created ? 'dibuat' : (admin.missing || 'sudah ada'),
+          migrasiRole: migrasiRole,
           mpwa: Mpwa.status()
         },
         adminTempPassword: admin.created ? admin.temp : '',

@@ -204,8 +204,15 @@ var PublicSite = {
         anggota: members.filter(function (m) { return m.division_id === d.id; }).map(function (m) { return { nama: m.nama, jabatan: m.jabatan }; })
       };
     }).filter(function (d) { return d.anggota.length || d.koordinator; });
+    // Pengurus inti dari JABATAN kepanitiaan (bukan role sistem). Hanya nama + jabatan.
+    var inti = [];
+    ['Ketua', 'Wakil Ketua', 'Sekretaris', 'Bendahara'].forEach(function (j) {
+      members.filter(function (m) { return String(m.jabatan || '').trim().toLowerCase() === j.toLowerCase(); })
+        .forEach(function (m) { inti.push({ nama: m.nama, jabatan: m.jabatan }); });
+    });
     var data = {
       settings: Settings.getPublic(),
+      inti: inti,
       struktur: divisions,
       agenda: Crud.activeRows({ sheet: 'Agenda' }).filter(function (a) { return a.publik; })
         .sort(function (a, b) { return a.mulai < b.mulai ? -1 : 1; })

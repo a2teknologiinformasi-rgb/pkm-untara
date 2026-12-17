@@ -20,7 +20,7 @@ var Docs = {
     var ymd = d.tanggal || Util.todayWib();
     var kode = DOC_KODE[d.kategori] || 'LL';
     var urut = Db.nextCounter('surat', '', ymd.substring(0, 4));
-    var nomor = (s.format_nomor_surat || '{urut}/{kategori}/PKM-3A2/UTR/{bulan_romawi}/{tahun}')
+    var nomor = (s.format_nomor_surat || '{urut}/{kategori}/PKM-UNTARA/3A2/{bulan_romawi}/{tahun}')
       .replace('{urut}', Util.pad(urut, 3)).replace('{kategori}', kode)
       .replace('{bulan_romawi}', ROMAN[parseInt(ymd.substring(5, 7), 10) - 1]).replace('{tahun}', ymd.substring(0, 4));
     Db.update('Documents', d.id, { nomor_surat: nomor }, ctx.user.id);
@@ -74,7 +74,7 @@ var Duty = {
 };
 
 function anyPerm(ctx, modules) {
-  if (Perm.isAdmin(ctx)) return true;
+  if (Perm.isSuper(ctx)) return true;
   for (var i = 0; i < modules.length; i++) if ((ctx.perms[modules[i]] || []).length) return true;
   throw new AppError('FORBIDDEN', 'Anda tidak memiliki izin untuk modul ini.');
 }
@@ -134,14 +134,14 @@ function anyPerm(ctx, modules) {
     'certificates.list':    { perm: ['sertifikat', ['K', 'L']], fn: function (c, d) { return Certificates.list(c, d); } },
     'certificates.revoke':  { write: true, perm: ['sertifikat', ['K']], fn: function (c, d) { return Certificates.revoke(c, d); } },
     'certificates.design':  { perm: ['sertifikat', ['K', 'L']], fn: function () { return Certificates.design(); } },
-    'certificates.verify':  { auth: false, rate: true, fn: function (c, d) { return Certificates.verify(d); } },
+    'certificates.verify':  { auth: false, rate: true, rateGlobal: 400, fn: function (c, d) { return Certificates.verify(d); } },
 
     // Evaluasi, kuis, situs publik
     'evaluation.public':         { auth: false, fn: function () { return Evaluation.publicForm(); } },
-    'evaluation.submit':         { auth: false, write: true, rate: true, fn: function (c, d) { return Evaluation.submitPublic(d); } },
+    'evaluation.submit':         { auth: false, write: true, rate: true, rateGlobal: 800, fn: function (c, d) { return Evaluation.submitPublic(d); } },
     'evaluation.panitiaForm':    { fn: function (c) { return Evaluation.panitiaForm(c); } },
     'evaluation.submitPanitia':  { write: true, fn: function (c, d) { return Evaluation.submitPanitia(c, d); } },
-    'evaluation.submitInternal': { write: true, fn: function (c, d) { anyPerm(c, ['evaluasi', 'peserta']); if (!Perm.isAdmin(c) && !Perm.has(c.perms, 'evaluasi', ['K']) && !Perm.has(c.perms, 'peserta', ['K'])) throw new AppError('FORBIDDEN', 'Tidak ada izin.'); return Evaluation.submitInternal(c, d); } },
+    'evaluation.submitInternal': { write: true, fn: function (c, d) { anyPerm(c, ['evaluasi', 'peserta']); if (!Perm.isSuper(c) && !Perm.has(c.perms, 'evaluasi', ['K']) && !Perm.has(c.perms, 'peserta', ['K'])) throw new AppError('FORBIDDEN', 'Tidak ada izin.'); return Evaluation.submitInternal(c, d); } },
     'evaluation.results':        { perm: ['evaluasi', ['K', 'L']], fn: function (c, d) { return Evaluation.results(c, d); } },
     'quiz.banks':                { auth: false, fn: function () { return Quiz.banks(); } },
     'quiz.practice':             { auth: false, fn: function (c, d) { return Quiz.practice(d); } },

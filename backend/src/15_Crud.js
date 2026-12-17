@@ -38,7 +38,7 @@ var Crud = {
   },
 
   levels: function (ctx, d) {
-    if (Perm.isAdmin(ctx)) return ['K'];
+    if (Perm.isSuper(ctx)) return ['K'];
     return ctx.perms[d.modul] || [];
   },
 

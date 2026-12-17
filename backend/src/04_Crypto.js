@@ -81,7 +81,7 @@ var Crypto = {
     if (phone && digits.length >= 8 && (phone.indexOf(digits) !== -1 || ('0' + phone.substring(2)).indexOf(digits) !== -1)) {
       throw new AppError('BAD_REQUEST', 'Kata sandi tidak boleh memakai nomor telepon.');
     }
-    var weak = ['12345678', 'password', 'katasandi', 'qwertyui', 'pkm3a2pkm', 'admin123'];
+    var weak = ['12345678', 'password', 'katasandi', 'qwertyui', 'pkm3a2pkm', 'pkmuntara', 'admin123'];
     if (weak.indexOf(s.toLowerCase()) !== -1) throw new AppError('BAD_REQUEST', 'Kata sandi terlalu mudah ditebak.');
     return s;
   }

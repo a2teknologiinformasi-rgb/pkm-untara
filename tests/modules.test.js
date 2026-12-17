@@ -1,3 +1,8 @@
+/*!
+ * PKM-UNTARA Management System — Copyright (c) 2026 Fatur Rizky Fahriansyah. All rights reserved.
+ * Proprietary software, see LICENSE. No reproduction, redistribution, commercial exploitation, or claim of
+ * authorship without prior written permission, except as otherwise permitted by applicable law.
+ */
 /**
  * Uji modul lengkap (kepanitiaan, keuangan, Hari-H, sertifikat, evaluasi, laporan, backup, notifikasi).
  * Jalankan: node tests/modules.test.js
@@ -115,8 +120,8 @@ test('Rundown: bentrok terdeteksi, jam selesai sebelum mulai ditolak', () => {
 test('Dokumen: penomoran otomatis berurutan, tidak ganda; publikasi hanya bila disetujui', () => {
   const d1 = ok(call('crud.save', { entity: 'dokumen', record: { kategori: 'Surat permohonan izin', nama: 'Izin ke SMK', tanggal: '2027-01-08' } }, A));
   const d2 = ok(call('crud.save', { entity: 'dokumen', record: { kategori: 'Surat undangan', nama: 'Undangan dosen', tanggal: '2027-02-01' } }, A));
-  eq(ok(call('documents.number', { id: d1.id }, A)).nomor_surat, '001/IZN/PKM-3A2/UTR/I/2027');
-  eq(ok(call('documents.number', { id: d2.id }, A)).nomor_surat, '002/UND/PKM-3A2/UTR/II/2027');
+  eq(ok(call('documents.number', { id: d1.id }, A)).nomor_surat, '001/IZN/PKM-UNTARA/3A2/I/2027');
+  eq(ok(call('documents.number', { id: d2.id }, A)).nomor_surat, '002/UND/PKM-UNTARA/3A2/II/2027');
   eq(code(call('documents.number', { id: d1.id }, A)), 'CONFLICT');
   eq(code(call('crud.save', { entity: 'dokumen', record: { id: d1.id, publik: true } }, A)), 'BAD_REQUEST', 'konsep tidak boleh publik');
   ok(call('crud.save', { entity: 'dokumen', record: { id: d1.id, status: 'Disetujui' } }, A));
@@ -243,7 +248,7 @@ test('Sertifikat: terbit untuk peserta hadir, nomor unik, verifikasi publik, pen
   eq(ok(call('certificates.issue', { jenis: 'peserta' }, A)).diterbitkan, 0, 'tidak ganda');
   certs = ok(call('certificates.list', { jenis: 'peserta' }, A));
   eq(new Set(certs.map((c) => c.nomor)).size, 5);
-  eq(certs[0].nomor, '001/SERT-PESERTA/PKM-3A2/UTR/II/2027');
+  eq(certs[0].nomor, '001/SERT-PESERTA/PKM-UNTARA/3A2/II/2027');
   const v = ok(call('certificates.verify', { no: certs[0].nomor, k: certs[0].kode.toLowerCase() }, null));
   eq([v.valid, v.nama], [true, certs[0].nama]);
   eq(ok(call('certificates.verify', { no: certs[0].nomor, k: 'SALAH123' }, null)).valid, false);

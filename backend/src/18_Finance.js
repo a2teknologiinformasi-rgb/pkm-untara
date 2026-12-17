@@ -127,9 +127,9 @@ var Finance = {
     return { status: 'Diverifikasi' };
   },
 
-  /** Ketua/Admin memutuskan: Disetujui, Ditolak, atau Perlu revisi. */
+  /** Ketua (izin keputusan) memutuskan: Disetujui, Ditolak, atau Perlu revisi. Admin sistem tidak otomatis berwenang. */
   decide: function (ctx, data) {
-    if (!Perm.isAdmin(ctx)) throw new AppError('FORBIDDEN', 'Persetujuan pengeluaran hanya oleh Ketua/Admin.');
+    if (!Perm.isKetua(ctx)) throw new AppError('FORBIDDEN', 'Persetujuan pengeluaran hanya oleh Ketua.');
     var e = Finance.expenseFor(ctx, data.id);
     var k = String(data.keputusan || '');
     if (['Disetujui', 'Ditolak', 'Perlu revisi'].indexOf(k) === -1) throw new AppError('BAD_REQUEST', 'Keputusan tidak valid.');

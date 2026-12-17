@@ -9,13 +9,37 @@
  */
 
 var MODULES = ['pengaturan', 'pengguna', 'struktur', 'tugas', 'agenda', 'rundown', 'dokumen', 'keuangan',
-  'peserta', 'konsumsi', 'operasional', 'materi', 'evaluasi', 'sertifikat', 'laporan', 'publikasi', 'audit', 'uji'];
+  'peserta', 'konsumsi', 'operasional', 'materi', 'evaluasi', 'sertifikat', 'laporan', 'publikasi', 'audit', 'uji',
+  'kegiatan', 'keputusan'];
+
+/*
+ * v1.3: ROLE SISTEM (hak akses aplikasi) dipisah dari JABATAN KEPANITIAAN (Members.jabatan).
+ *  - Admin  = pengelola teknis: akun pengguna, pengaturan sistem, audit, uji. TIDAK menyetujui keuangan/laporan.
+ *  - Ketua  = pemimpin kegiatan: identitas kegiatan ('kegiatan') dan keputusan ('keputusan': setujui pengeluaran,
+ *             setujui/finalkan laporan, menerima eskalasi). TIDAK mengelola akun atau pengaturan sistem.
+ *  - Jabatan "Ketua" di struktur panitia tidak memberi role apa pun; role diberikan Admin secara terpisah.
+ * Satu orang boleh punya beberapa role (mis. Admin + Ketua). '*' (super) tetap didukung untuk role kustom lama.
+ */
+var ADMIN_PERMS = { pengaturan: 'K', pengguna: 'K', audit: 'K', uji: 'K', kegiatan: 'L', struktur: 'L', tugas: 'L', agenda: 'L',
+  rundown: 'L', dokumen: 'L', operasional: 'L', peserta: 'L', konsumsi: 'L', materi: 'L', evaluasi: 'L', sertifikat: 'L', laporan: 'L', publikasi: 'L' };
+var KETUA_PERMS = { kegiatan: 'K', keputusan: 'K', struktur: 'K', tugas: 'K', agenda: 'K', rundown: 'K', dokumen: 'K', keuangan: 'K',
+  peserta: 'K', konsumsi: 'K', operasional: 'K', materi: 'K', evaluasi: 'K', sertifikat: 'K', laporan: 'K', publikasi: 'K',
+  pengguna: 'L', pengaturan: 'L', audit: 'L', uji: 'L' };
+
+/** Urutan prioritas role untuk menentukan "role utama" yang ditampilkan. */
+var ROLE_PRIORITY = ['admin', 'ketua', 'wakil', 'sekretariat', 'bendahara', 'koordinator', 'anggota', 'editor_publikasi',
+  'petugas_registrasi', 'petugas_konsumsi', 'operator_acara'];
+
+/** Pilihan jabatan kepanitiaan standar (boleh diisi lain). */
+var JABATAN_STANDAR = ['Ketua', 'Wakil Ketua', 'Sekretaris', 'Bendahara', 'Koordinator Divisi', 'Anggota'];
 
 var DEFAULT_ROLES = [
-  { kode: 'admin', nama: 'Ketua/Admin', deskripsi: 'Akses penuh ke semua modul', sistem: true, sementara: false,
-    perms: { '*': 'K' } },
+  { kode: 'admin', nama: 'Admin', deskripsi: 'Pengelola sistem: akun pengguna, pengaturan sistem, audit, dan uji. Tidak memutuskan keuangan/laporan.', sistem: true, sementara: false,
+    perms: ADMIN_PERMS },
+  { kode: 'ketua', nama: 'Ketua', deskripsi: 'Pemimpin kegiatan: kelola semua modul kegiatan, identitas kegiatan, dan keputusan (setujui pengeluaran & laporan). Tidak mengelola akun/pengaturan sistem.', sistem: true, sementara: false,
+    perms: KETUA_PERMS },
   { kode: 'wakil', nama: 'Wakil Ketua', deskripsi: 'Memantau semua modul, kelola tugas/agenda/rundown', sistem: true, sementara: false,
-    perms: { pengaturan: 'L', pengguna: 'L', struktur: 'L', tugas: 'K', agenda: 'K', rundown: 'K', dokumen: 'L', keuangan: 'L',
+    perms: { pengaturan: 'L', pengguna: 'L', kegiatan: 'L', struktur: 'L', tugas: 'K', agenda: 'K', rundown: 'K', dokumen: 'L', keuangan: 'L',
       operasional: 'K', peserta: 'L', konsumsi: 'L', materi: 'L', evaluasi: 'L', sertifikat: 'L', laporan: 'L', uji: 'L' } },
   { kode: 'sekretariat', nama: 'Sekretariat', deskripsi: 'Struktur, agenda, dokumen, peserta, evaluasi, sertifikat, laporan', sistem: true, sementara: false,
     perms: { pengaturan: 'L', pengguna: 'L', struktur: 'K', tugas: 'D', agenda: 'K', rundown: 'L', dokumen: 'K', keuangan: 'A',
@@ -81,7 +105,7 @@ var Perm = {
         if (perms[m].indexOf(p[m]) === -1) perms[m].push(p[m]);
       });
     });
-    return { roles: roles, perms: perms };
+    return { roles: Perm.sortRoles(roles), perms: perms };
   },
 
   /** true jika izin mencakup salah satu tingkat yang diminta pada modul. */
@@ -98,7 +122,75 @@ var Perm = {
     }
   },
 
-  isAdmin: function (ctx) {
+  /** Role kustom lama dengan '*': K (akses penuh). Role bawaan v1.3 tidak memakainya. */
+  isSuper: function (ctx) {
     return !!(ctx && ctx.perms['*'] && ctx.perms['*'].indexOf('K') !== -1);
+  },
+
+  /** Admin sistem = boleh mengelola akun pengguna. */
+  isAdmin: function (ctx) {
+    return !!ctx && Perm.has(ctx.perms, 'pengguna', ['K']);
+  },
+
+  /** Kewenangan keputusan Ketua (setujui pengeluaran, setujui/finalkan laporan, eskalasi). */
+  isKetua: function (ctx) {
+    return !!ctx && Perm.has(ctx.perms, 'keputusan', ['K']);
+  },
+
+  /** Urutkan role sesuai prioritas; elemen pertama = role utama. */
+  sortRoles: function (roles) {
+    var rank = function (k) { var i = ROLE_PRIORITY.indexOf(k); return i === -1 ? 99 : i; };
+    return roles.slice().sort(function (a, b) { return rank(a.kode) - rank(b.kode); });
+  },
+
+  /**
+   * Migrasi v1.3 (dijalankan setup, aman diulang):
+   *  1. Role 'admin' bawaan lama ("Ketua/Admin", '*': K) diganti menjadi Admin sistem (izin terbatas).
+   *     Bila Admin sudah mengubah izinnya sendiri, izin tidak disentuh (hanya namanya bila masih "Ketua/Admin").
+   *  2. Role 'ketua' ditambahkan (lewat seedRoles).
+   *  3. Pemegang role admin yang JABATAN-nya Ketua (akun pertama dari setup) diberi role 'ketua'
+   *     agar kewenangan keputusannya tetap ada. Admin lain TIDAK otomatis menjadi Ketua; dicatat untuk ditinjau.
+   *  4. Role bawaan lain mendapat izin modul baru 'kegiatan' bila belum ada (tidak menimpa izin lain).
+   * Akun, kata sandi, sesi, dan data tidak diubah; cache izin dibersihkan agar izin baru langsung berlaku.
+   */
+  migrateRoles: function () {
+    var out = { diubah: [], ketuaDitambahkan: [], perluDitinjau: [] };
+    var admin = Perm.roleByKode('admin');
+    if (admin) {
+      var patch = {};
+      var p = admin.permissions_json || {};
+      var keys = Object.keys(p);
+      if (keys.length === 1 && p['*'] === 'K') patch.permissions_json = ADMIN_PERMS;
+      if (admin.nama === 'Ketua/Admin') { patch.nama = 'Admin'; patch.deskripsi = DEFAULT_ROLES[0].deskripsi; }
+      if (Object.keys(patch).length) { Db.update('Roles', admin.id, patch, 'migrasi-1.3'); out.diubah.push('admin'); }
+    }
+    Perm.seedRoles('migrasi-1.3');
+    var ketua = Perm.roleByKode('ketua');
+    var wakil = Perm.roleByKode('wakil');
+    if (wakil && wakil.permissions_json && !wakil.permissions_json.kegiatan) {
+      var wp = JSON.parse(JSON.stringify(wakil.permissions_json)); wp.kegiatan = 'L';
+      Db.update('Roles', wakil.id, { permissions_json: wp }, 'migrasi-1.3'); out.diubah.push('wakil');
+    }
+    if (admin && ketua) {
+      Db.where('RoleAssignments', function (a) { return a.role_id === admin.id; }).forEach(function (a) {
+        var m = Db.byId('Members', a.member_id);
+        if (!m) return;
+        var punyaKetua = Db.first('RoleAssignments', function (x) { return x.member_id === m.id && x.role_id === ketua.id; });
+        if (punyaKetua) return;
+        if (String(m.jabatan || '').trim().toLowerCase() === 'ketua') {
+          Db.insert('RoleAssignments', { member_id: m.id, role_id: ketua.id, division_id: '' }, 'migrasi-1.3');
+          out.ketuaDitambahkan.push(m.nama);
+        } else {
+          out.perluDitinjau.push(m.nama);
+        }
+      });
+    }
+    Db.all('Members').forEach(function (m) { Auth.invalidatePerms(m.id); });
+    if (out.diubah.length || out.ketuaDitambahkan.length || out.perluDitinjau.length) {
+      Audit.log(null, 'migrasi_role_1_3', 'Roles', '', 'Role diubah: ' + (out.diubah.join(', ') || '-') +
+        '; role Ketua ditambahkan untuk: ' + (out.ketuaDitambahkan.join(', ') || '-') +
+        '; Admin tanpa jabatan Ketua (tinjau, tidak diberi role Ketua): ' + (out.perluDitinjau.join(', ') || '-'));
+    }
+    return out;
   }
 };

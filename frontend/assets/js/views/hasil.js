@@ -1,3 +1,8 @@
+/*!
+ * PKM-UNTARA Management System — Copyright (c) 2026 Fatur Rizky Fahriansyah. All rights reserved.
+ * Proprietary software, see LICENSE. No reproduction, redistribution, commercial exploitation, or claim of
+ * authorship without prior written permission, except as otherwise permitted by applicable law.
+ */
 /**
  * Hasil kegiatan: sertifikat elektronik (PDF di browser + QR verifikasi), laporan (PDF/DOCX/Excel) dan arsip.
  */
@@ -37,7 +42,7 @@ async function certTab(box, ctx, jenis, manage) {
       ${jenis === 'peserta' ? '<p class="small muted">Periksa ejaan nama di menu Peserta (idealnya bersama wali kelas) sebelum menerbitkan.</p>' : '<p class="small muted">Kriteria panitia: minimal kehadiran rapat sesuai Pengaturan (0 = semua panitia aktif).</p>'}
       ${pv.namaBerubah.length ? `<div class="alert warn small">${pv.namaBerubah.length} nama sudah dikoreksi setelah sertifikat terbit: ${pv.namaBerubah.map((n) => `${esc(n.lama)} → ${esc(n.baru)}`).join('; ')}. Cabut sertifikat lama lalu terbitkan ulang.</div>` : ''}
       <div class="btn-row">${pv.belumTerbit ? `<button class="btn" id="issue">Terbitkan ${pv.belumTerbit} sertifikat</button>` : ''}
-      ${ctx.isAdmin ? '<button class="btn secondary" id="design">Logo & tanda tangan</button>' : ''}</div></section>` : ''}
+      ${ctx.can('kegiatan', ['K']) ? '<button class="btn secondary" id="design">Logo & tanda tangan</button>' : ''}</div></section>` : ''}
     <section class="card"><h2>Unduh PDF</h2>
       <div class="toolbar">${kelas.length ? `<select id="kf"><option value="">Semua kelas</option>${kelas.map((k) => `<option>${esc(k)}</option>`).join('')}</select>` : ''}
         <button class="btn secondary" id="dl-all">Unduh PDF gabungan</button></div>
@@ -93,7 +98,7 @@ async function certTab(box, ctx, jenis, manage) {
 
 function designDialog(design, done) {
   const d = openDialog(`<h2>Logo & tanda tangan</h2><p class="small muted">Gunakan PNG berlatar transparan atau JPG. Nama dan jabatan penanda tangan diisi di Pengaturan.</p>
-    ${[['sertifikat_logo_file_id', 'Logo', design.logo_file_id], ['sertifikat_ttd1_file_id', 'Tanda tangan 1 (' + (design.ttd1_nama || 'belum diisi') + ')', design.ttd1_file_id], ['sertifikat_ttd2_file_id', 'Tanda tangan 2 (opsional)', design.ttd2_file_id]]
+    ${[['sertifikat_logo_file_id', 'Logo (kosongkan = logo PKM-UNTARA)', design.logo_file_id], ['sertifikat_ttd1_file_id', 'Tanda tangan 1 (' + (design.ttd1_nama || 'belum diisi') + ')', design.ttd1_file_id], ['sertifikat_ttd2_file_id', 'Tanda tangan 2 (opsional)', design.ttd2_file_id]]
       .map(([k, l, v]) => `<div class="field"><label>${esc(l)}</label><div class="file-field"><span class="small muted">${v ? 'Sudah ada' : 'Belum ada'}</span>${v ? `<button class="btn secondary small" data-view="${esc(v)}">Lihat</button>` : ''}
         <label class="btn secondary small">Unggah<input type="file" class="sr-only" accept="image/png,image/jpeg" data-key="${k}"></label></div></div>`).join('')}
     <p class="small muted">Pastikan pemilik tanda tangan sudah memberi izin pemakaian.</p>
@@ -132,10 +137,20 @@ function wrap(text, font, size, maxWidth) {
   return lines;
 }
 
+/** Logo bawaan PKM-UNTARA (berkas statis aplikasi). */
+async function defaultLogo() {
+  try {
+    const r = await fetch(new URL('../assets/img/logo-pkm-untara.png', location.href));
+    if (!r.ok) return null;
+    return { bytes: r.arrayBuffer(), mime: 'image/png' };
+  } catch { return null; }
+}
+
 export async function buildCertificatesPdf(certs, design, jenis, progress) {
   const { PDFDocument, StandardFonts, rgb } = await import('../../vendor/pdf-lib.esm.min.js');
   const pdf = await PDFDocument.create();
-  pdf.setTitle('Sertifikat ' + safe(design.judul || 'PKM 3A2'));
+  pdf.setTitle('Sertifikat ' + safe(design.judul || 'PKM-UNTARA'));
+  pdf.setCreator('PKM-UNTARA');
   const reg = await pdf.embedFont(StandardFonts.Helvetica);
   const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
   const serif = await pdf.embedFont(StandardFonts.TimesRomanBold);
@@ -144,8 +159,10 @@ export async function buildCertificatesPdf(certs, design, jenis, progress) {
     const buf = await img.bytes;
     return img.mime === 'image/png' ? pdf.embedPng(buf) : pdf.embedJpg(buf);
   };
-  const [logo, ttd1, ttd2] = await Promise.all([fetchImage(design.logo_file_id), fetchImage(design.ttd1_file_id), fetchImage(design.ttd2_file_id)].map((p) => p.then(embed).catch(() => null)));
-  const navy = rgb(0.06, 0.16, 0.29), blue = rgb(0.23, 0.42, 0.76), grey = rgb(0.35, 0.42, 0.51);
+  // Logo: unggahan Admin bila ada; jika tidak, logo resmi PKM-UNTARA yang ikut di aplikasi.
+  const logoSrc = design.logo_file_id ? fetchImage(design.logo_file_id) : defaultLogo();
+  const [logo, ttd1, ttd2] = await Promise.all([logoSrc, fetchImage(design.ttd1_file_id), fetchImage(design.ttd2_file_id)].map((p) => p.then(embed).catch(() => null)));
+  const navy = rgb(0, 0.18, 0.48), blue = rgb(0.11, 0.37, 0.84), orange = rgb(1, 0.57, 0.04), grey = rgb(0.35, 0.42, 0.51);
   const base = design.url_situs || new URL('../', location.href).href;
   const tanggal = design.tanggal ? longDate(design.tanggal).replace(/^\w+, /, '') : '';
   const W = 841.89, H = 595.28;
@@ -157,11 +174,13 @@ export async function buildCertificatesPdf(certs, design, jenis, progress) {
     const c = certs[i];
     if (progress && i % 10 === 0) { progress(i + 1, certs.length); await new Promise((r) => setTimeout(r, 0)); }
     const page = pdf.addPage([W, H]);
-    page.drawRectangle({ x: 22, y: 22, width: W - 44, height: H - 44, borderColor: blue, borderWidth: 3 });
-    page.drawRectangle({ x: 32, y: 32, width: W - 64, height: H - 64, borderColor: rgb(0.7, 0.78, 0.9), borderWidth: 1 });
+    page.drawRectangle({ x: 22, y: 22, width: W - 44, height: H - 44, borderColor: navy, borderWidth: 3 });
+    page.drawRectangle({ x: 32, y: 32, width: W - 64, height: H - 64, borderColor: orange, borderWidth: 1 });
+    page.drawRectangle({ x: 22, y: H - 30, width: W - 44, height: 8, color: navy });
+    page.drawRectangle({ x: W / 2 - 60, y: H - 30, width: 120, height: 8, color: orange });
     let top = H - 70;
     if (logo) {
-      const s = Math.min(60 / logo.height, 160 / logo.width);
+      const s = Math.min(70 / logo.height, 160 / logo.width);
       page.drawImage(logo, { x: (W - logo.width * s) / 2, y: top - logo.height * s + 10, width: logo.width * s, height: logo.height * s });
       top -= logo.height * s + 6;
     }
@@ -172,10 +191,10 @@ export async function buildCertificatesPdf(certs, design, jenis, progress) {
     while (bold.widthOfTextAtSize(safe(c.nama), size) > 680 && size > 16) size -= 1;
     center(page, c.nama, top - 130, bold, size, navy);
     const nameW = Math.min(680, bold.widthOfTextAtSize(safe(c.nama), size) + 40);
-    page.drawLine({ start: { x: (W - nameW) / 2, y: top - 140 }, end: { x: (W + nameW) / 2, y: top - 140 }, thickness: 1, color: blue });
+    page.drawLine({ start: { x: (W - nameW) / 2, y: top - 140 }, end: { x: (W + nameW) / 2, y: top - 140 }, thickness: 1.2, color: orange });
     center(page, `atas partisipasinya sebagai ${jenis === 'panitia' ? 'Panitia' + (c.jabatan ? ' (' + c.jabatan + ')' : '') : 'Peserta'} dalam kegiatan Pengabdian kepada Masyarakat`, top - 168, reg, 13, navy);
     let y = top - 192;
-    wrap(design.judul || 'Kegiatan PKM 3A2', bold, 15, 640).slice(0, 2).forEach((l) => { center(page, l, y, bold, 15, navy); y -= 19; });
+    wrap(design.judul || 'Kegiatan PKM-UNTARA', bold, 15, 640).slice(0, 2).forEach((l) => { center(page, l, y, bold, 15, navy); y -= 19; });
     const detail = [design.penyelenggara ? 'yang diselenggarakan oleh ' + design.penyelenggara : '', design.mitra ? 'di ' + design.mitra + (design.lokasi ? ', ' + design.lokasi : '') : '', tanggal ? 'pada ' + tanggal : ''].filter(Boolean).join(' ') + '.';
     wrap(detail, reg, 11.5, 640).slice(0, 3).forEach((l) => { center(page, l, y - 4, reg, 11.5, grey); y -= 15; });
 
@@ -204,6 +223,7 @@ export async function buildCertificatesPdf(certs, design, jenis, progress) {
     page.drawText('Verifikasi keaslian: pindai QR', { x: qx + box + 8, y: qy + 46, size: 8.5, font: bold, color: grey });
     page.drawText(safe('Kode: ' + c.kode), { x: qx + box + 8, y: qy + 33, size: 8.5, font: reg, color: grey });
     page.drawText(safe(base.replace(/^https?:\/\//, '').slice(0, 48)), { x: qx + box + 8, y: qy + 20, size: 7.5, font: reg, color: grey });
+    page.drawText('PKM-UNTARA', { x: qx + box + 8, y: qy + 7, size: 7.5, font: bold, color: blue });
   }
   if (progress) progress(certs.length, certs.length);
   return pdf.save();
@@ -271,13 +291,13 @@ const LAP = {
 
   async riwayat(box, ctx) {
     const rows = await api('reports.list');
-    const canCheck = ctx.isAdmin || ctx.can('laporan', ['K']);
+    const canCheck = ctx.can('laporan', ['K']);
     box.innerHTML = `<div class="card"><ul class="list">${rows.map((r) => `<li class="list-item" data-id="${esc(r.id)}"><div class="row"><span class="title">${esc(r.label)} v${r.versi}</span>${badge(r.status)}</div>
       <div class="meta">${esc(r.format)} · ${esc(dateTime(r.dibuat))}${r.oleh ? ' · ' + esc(r.oleh) : ''}${r.diperiksa_oleh ? ' · diperiksa ' + esc(r.diperiksa_oleh) : ''}${r.disetujui_oleh ? ' · disetujui ' + esc(r.disetujui_oleh) : ''}</div>
       <div class="actions">${r.file_id ? '<button class="btn secondary small" data-view>Lihat PDF</button>' : ''}
         ${r.status === 'Draf' && canCheck ? '<button class="btn secondary small" data-st="Diperiksa">Tandai diperiksa</button>' : ''}
-        ${r.status === 'Diperiksa' && ctx.isAdmin ? '<button class="btn small" data-st="Disetujui">Setujui</button><button class="btn ghost small" data-st="Draf">Kembalikan</button>' : ''}
-        ${r.status === 'Disetujui' && ctx.isAdmin ? '<button class="btn small" data-st="Final">Kunci sebagai final</button><button class="btn ghost small" data-st="Draf">Kembalikan</button>' : ''}</div></li>`).join('') || '<li class="empty">Belum ada laporan yang dibuat.</li>'}</ul></div>`;
+        ${r.status === 'Diperiksa' && ctx.isKetua ? '<button class="btn small" data-st="Disetujui">Setujui</button><button class="btn ghost small" data-st="Draf">Kembalikan</button>' : ''}
+        ${r.status === 'Disetujui' && ctx.isKetua ? '<button class="btn small" data-st="Final">Kunci sebagai final</button><button class="btn ghost small" data-st="Draf">Kembalikan</button>' : ''}</div></li>`).join('') || '<li class="empty">Belum ada laporan yang dibuat.</li>'}</ul></div>`;
     box.addEventListener('click', async (e) => {
       const li = e.target.closest('[data-id]');
       if (!li) return;
@@ -294,7 +314,7 @@ const LAP = {
       .concat(reps.map((r) => ({ jenis: 'Laporan sistem', nama: r.label + ' v' + r.versi, info: r.status + ' · ' + dateTime(r.dibuat), file: r.file_id })));
     const cats = [...new Set(items.map((i) => i.jenis))].sort();
     box.innerHTML = `<div class="toolbar"><input type="search" id="q" placeholder="Cari di arsip"><select id="c"><option value="">Semua kategori</option>${cats.map((c) => `<option>${esc(c)}</option>`).join('')}</select></div>
-      <div class="card"><ul class="list" id="list"></ul></div><p class="small muted">Berkas tersimpan di folder Google Drive "PKM 3A2 - Sistem" milik akun proyek. Spreadsheet dicadangkan otomatis setiap hari.</p>`;
+      <div class="card"><ul class="list" id="list"></ul></div><p class="small muted">Berkas tersimpan di folder Google Drive sistem (dibuat saat setup) milik akun proyek. Spreadsheet dicadangkan otomatis setiap hari.</p>`;
     const render = () => {
       const q = $('#q', box).value.toLowerCase(); const c = $('#c', box).value;
       const rows = items.filter((i) => (!c || i.jenis === c) && (!q || (i.nama + ' ' + i.info + ' ' + i.jenis).toLowerCase().includes(q)));

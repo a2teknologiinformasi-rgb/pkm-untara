@@ -1,8 +1,13 @@
+/*!
+ * PKM-UNTARA Management System — Copyright (c) 2026 Fatur Rizky Fahriansyah. All rights reserved.
+ * Proprietary software, see LICENSE. No reproduction, redistribution, commercial exploitation, or claim of
+ * authorship without prior written permission, except as otherwise permitted by applicable law.
+ */
 /**
  * Kepanitiaan & administrasi: tugas, agenda/rapat/notulen/absensi, struktur & bagan, surat & dokumen, kontak.
  */
 import { api } from '../api.js';
-import { esc, $, $$, toast, busy, openDialog, errorText, badge, dateTime, shortDate, hm } from '../ui.js';
+import { esc, $, $$, toast, busy, openDialog, errorText, badge, dateTime, shortDate, hm, JABATAN_INTI } from '../ui.js';
 import { crudPage, getRefs, refName, viewFile, uploadFile } from '../crud.js';
 
 const TASK_STATUS = ['Belum dimulai', 'Sedang dikerjakan', 'Menunggu pemeriksaan', 'Perlu revisi', 'Selesai', 'Dibatalkan'];
@@ -132,7 +137,7 @@ export async function struktur(main, ctx) {
   await crudPage(main, {
     entity: 'divisi', title: 'Struktur & divisi',
     onReload: async (rows) => { const refs = await getRefs(true); $('#before', main).innerHTML = orgChart(rows, refs); },
-    desc: 'Divisi, koordinator, dan ruang kerja divisi. Anggota dan jabatan diatur di menu Pengguna.',
+    desc: 'Divisi, koordinator, dan ruang kerja divisi. Jabatan kepanitiaan (Ketua, Sekretaris, …) terpisah dari role sistem (hak akses) dan diatur di menu Pengguna.',
     sub: (r, refs) => `<div class="meta">${refs.members.filter((m) => m.division_id === r.id).length} anggota${r.catatan ? ' · ' + esc(r.catatan.slice(0, 80)) : ''}</div>`,
     before: async (box, rows, refs) => { box.innerHTML = orgChart(rows, refs); }
   });
@@ -141,7 +146,9 @@ export async function struktur(main, ctx) {
 function orgChart(divisions, refs) {
   const name = (id) => refName(refs, 'members', id);
   const ketua = divisions.find((d) => /ketua/i.test(d.nama));
+  const inti = JABATAN_INTI.flatMap((j) => refs.members.filter((m) => String(m.jabatan || '').trim().toLowerCase() === j.toLowerCase()));
   return `<section class="card"><h2>Bagan struktur organisasi</h2>
+    <div class="org-card head inti"><h3>Pengurus inti</h3>${inti.map((m) => `<div class="small"><strong>${esc(m.jabatan)}</strong> · ${esc(m.nama)}</div>`).join('') || '<div class="small muted">Jabatan Ketua/Wakil/Sekretaris/Bendahara belum diisi di menu Pengguna.</div>'}</div>
     ${ketua ? `<div class="org-card head"><h3>${esc(ketua.nama)}</h3>${refs.members.filter((m) => m.division_id === ketua.id).map((m) => `<div class="small">${esc(m.nama)}${m.jabatan ? ' · ' + esc(m.jabatan) : ''}</div>`).join('') || '<div class="small muted">Belum ada anggota</div>'}</div>` : ''}
     <div class="org mt-8">${divisions.filter((d) => d !== ketua).map((d) => `<div class="org-card"><h3>${esc(d.nama)}</h3>
       <div class="small muted">Koordinator: ${esc(name(d.coordinator_member_id) || 'belum ditetapkan')}</div>

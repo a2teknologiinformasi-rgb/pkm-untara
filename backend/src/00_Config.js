@@ -1,3 +1,9 @@
+/*!
+ * PKM-UNTARA Management System
+ * Copyright (c) 2026 Fatur Rizky Fahriansyah. All rights reserved.
+ * No permission is granted to reproduce, redistribute, commercially exploit, or claim authorship of this project
+ * without prior written permission from the copyright holder, except as otherwise permitted by applicable law.
+ */
 /**
  * 00_Config.js — Konstanta aplikasi.
  * Nilai rahasia (API key MPWA, pepper) TIDAK ditulis di sini,
@@ -5,8 +11,11 @@
  */
 
 var APP = {
-  NAME: 'Sistem Manajemen PKM 3A2',
-  VERSION: '1.1.0',
+  NAME: 'PKM-UNTARA',
+  LONG_NAME: 'PKM-UNTARA — Pengabdian Kepada Masyarakat, Universitas Tangerang Raya',
+  VERSION: '1.3.0',
+  DEVELOPER: 'Fatur Rizky Fahriansyah',
+  COPYRIGHT: 'Copyright (c) 2026 Fatur Rizky Fahriansyah. All rights reserved.',
   TZ: 'Asia/Jakarta'
 };
 
@@ -72,5 +81,6 @@ var DRIVE_FOLDERS = {
   uji: 'Uji Sistem'
 };
 
-var ROOT_FOLDER_NAME = 'PKM 3A2 - Sistem';
-var SPREADSHEET_NAME = 'PKM 3A2 - Database';
+// Folder & spreadsheet dicari lewat ID di Script Properties; nama hanya dipakai saat pertama dibuat.
+var ROOT_FOLDER_NAME = 'PKM-UNTARA - Sistem';
+var SPREADSHEET_NAME = 'PKM-UNTARA - Database';

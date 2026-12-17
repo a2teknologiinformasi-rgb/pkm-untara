@@ -21,10 +21,10 @@ var ACTIONS = {
   'poc.ping':            { auth: false, fn: function () { return Poc.ping(); } },
   'settings.public':     { auth: false, fn: function () { return Router.cachedPublicSettings(); } },
 
-  'auth.login':          { auth: false, write: true, rate: true, fn: function (ctx, d) { return Auth.login(d); } },
-  'auth.requestOtp':     { auth: false, write: true, rate: true, fn: function (ctx, d) { return Auth.requestOtp(d); } },
-  'auth.verifyOtp':      { auth: false, write: true, rate: true, fn: function (ctx, d) { return Auth.verifyOtp(d); } },
-  'auth.resetPassword':  { auth: false, write: true, rate: true, fn: function (ctx, d) { return Auth.resetPassword(d); } },
+  'auth.login':          { auth: false, write: true, rate: true, rateGlobal: 300, fn: function (ctx, d) { return Auth.login(d); } },
+  'auth.requestOtp':     { auth: false, write: true, rate: true, rateGlobal: 40, fn: function (ctx, d) { return Auth.requestOtp(d); } },
+  'auth.verifyOtp':      { auth: false, write: true, rate: true, rateGlobal: 150, fn: function (ctx, d) { return Auth.verifyOtp(d); } },
+  'auth.resetPassword':  { auth: false, write: true, rate: true, rateGlobal: 60, fn: function (ctx, d) { return Auth.resetPassword(d); } },
 
   'auth.me':             { allowMustChange: true, fn: function (ctx) { return Auth.me(ctx); } },
   'auth.logout':         { write: true, allowMustChange: true, fn: function (ctx) { return Auth.logout(ctx); } },
@@ -40,8 +40,9 @@ var ACTIONS = {
   'roles.list':          { perm: ['pengguna', ['K', 'L']], fn: function () { return Users.roles(); } },
   'divisions.list':      { fn: function () { return Users.divisions(); } },
 
-  'settings.get':        { perm: ['pengaturan', ['K', 'L']], fn: function () { return Settings.listForAdmin(); } },
-  'settings.update':     { write: true, perm: ['pengaturan', ['K']], fn: function (ctx, d) { return Settings.update(ctx, d); } },
+  'settings.get':        { fn: function (ctx) { if (!Perm.has(ctx.perms, 'pengaturan', ['K', 'L']) && !Perm.has(ctx.perms, 'kegiatan', ['K', 'L'])) throw new AppError('FORBIDDEN', 'Anda tidak memiliki izin untuk tindakan ini.'); return Settings.listForAdmin(ctx); } },
+  'settings.update':     { write: true, fn: function (ctx, d) { return Settings.update(ctx, d); } },
+  'members.setJabatan':  { write: true, perm: ['struktur', ['K']], fn: function (ctx, d) { return Users.setJabatan(ctx, d); } },
   'audit.list':          { perm: ['audit', ['K', 'L']], fn: function () { return Audit.list(100); } },
 
   'poc.sheetRoundtrip':  { write: true, idempotent: true, perm: ['uji', ['K', 'L']], fn: function (ctx) { return Poc.sheetRoundtrip(ctx); } },
@@ -67,12 +68,22 @@ var Router = {
     return data;
   },
 
-  rateLimit: function (action, device, max) {
-    var key = 'rl:' + action + ':' + String(device || 'anon').substring(0, 64);
+  /**
+   * Batas permintaan publik. Batas per perangkat memakai ID perangkat dari klien (bisa diganti penyerang),
+   * maka aksi sensitif juga punya batas GLOBAL per 10 menit (rateGlobal) sebagai pengaman kedua.
+   */
+  rateLimit: function (action, device, max, globalMax) {
     var cache = CacheService.getScriptCache();
+    var key = 'rl:' + action + ':' + String(device || 'anon').substring(0, 64);
     var n = parseInt(cache.get(key) || '0', 10);
     if (n >= (max || LIMITS.PUBLIC_RATE_PER_10MIN)) {
       throw new AppError('RATE_LIMITED', 'Terlalu banyak permintaan dari perangkat ini. Coba lagi dalam 10 menit.');
+    }
+    if (globalMax) {
+      var gkey = 'rlg:' + action;
+      var g = parseInt(cache.get(gkey) || '0', 10);
+      if (g >= globalMax) throw new AppError('RATE_LIMITED', 'Layanan sedang sangat sibuk. Coba lagi beberapa menit lagi.');
+      cache.put(gkey, String(g + 1), 600);
     }
     cache.put(key, String(n + 1), 600);
   },
@@ -108,7 +119,7 @@ var Router = {
           }
           if (def.perm) Perm.require(ctx, def.perm[0], def.perm[1]);
         } else if (def.rate) {
-          Router.rateLimit(req.action, req.device, def.rateMax);
+          Router.rateLimit(req.action, req.device, def.rateMax, def.rateGlobal);
         }
         return def.fn(ctx, data);
       };

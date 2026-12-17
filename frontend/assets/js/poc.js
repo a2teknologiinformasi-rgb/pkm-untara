@@ -1,3 +1,8 @@
+/*!
+ * PKM-UNTARA Management System — Copyright (c) 2026 Fatur Rizky Fahriansyah. All rights reserved.
+ * Proprietary software, see LICENSE. No reproduction, redistribution, commercial exploitation, or claim of
+ * authorship without prior written permission, except as otherwise permitted by applicable law.
+ */
 /**
  * poc.js — Halaman "Uji Sistem": membuktikan arsitektur di perangkat dan server sungguhan.
  * Setiap uji melaporkan LULUS / GAGAL / PERLU CEK beserta waktu dan detail.
@@ -14,7 +19,7 @@ function smallTestImage() {
   const g = c.getContext('2d');
   g.fillStyle = '#e7effc'; g.fillRect(0, 0, 320, 200);
   g.fillStyle = '#0f2a4a'; g.font = '20px sans-serif';
-  g.fillText('Uji unggah PKM 3A2', 24, 90);
+  g.fillText('Uji unggah PKM-UNTARA', 24, 90);
   g.fillText(new Date().toISOString(), 24, 124);
   return new Promise((resolve) => c.toBlob(resolve, 'image/png'));
 }
@@ -219,7 +224,7 @@ export function renderUji(main, user, can) {
       const label = r.status === PASS ? 'LULUS' : r.status === FAIL ? 'GAGAL' : 'PERLU CEK';
       return `${i + 1}. ${t.title}: ${label} (${r.ms} ms) — ${r.detail}`;
     });
-    const text = `Hasil Uji Sistem PKM 3A2\nWaktu: ${new Date().toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' })} WIB\nPerangkat: ${navigator.userAgent}\nAkun: ${user.nomor_akun}\n\n${lines.join('\n')}`;
+    const text = `Hasil Uji Sistem PKM-UNTARA\nWaktu: ${new Date().toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' })} WIB\nPerangkat: ${navigator.userAgent}\nAkun: ${user.nomor_akun}\n\n${lines.join('\n')}`;
     toast((await copyText(text)) ? 'Hasil disalin. Tempel ke chat atau PROJECT_STATUS.md.' : 'Gagal menyalin.', 'ok');
   });
 }

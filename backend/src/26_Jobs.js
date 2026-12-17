@@ -20,12 +20,12 @@ var Jobs = {
     var id = Util.getProp(PROP.SPREADSHEET_ID);
     if (!id) throw new AppError('NOT_CONFIGURED', 'Database belum disiapkan.');
     var folder = Drive.folder('backup');
-    var name = 'Backup PKM 3A2 ' + Util.todayWib() + ' ' + Util.nowHmWib().replace(':', '');
+    var name = 'Backup PKM-UNTARA ' + Util.todayWib() + ' ' + Util.nowHmWib().replace(':', '');
     var copy = DriveApp.getFileById(id).makeCopy(name, folder);
     // Simpan 14 cadangan terbaru, sisanya ke Sampah (bisa dipulihkan 30 hari).
     var files = [];
     var it = folder.getFiles();
-    while (it.hasNext()) { var f = it.next(); if (f.getName().indexOf('Backup PKM 3A2') === 0) files.push(f); }
+    while (it.hasNext()) { var f = it.next(); var nm = f.getName(); if (nm.indexOf('Backup PKM-UNTARA') === 0 || nm.indexOf('Backup PKM 3A2') === 0) files.push(f); }
     files.sort(function (a, b) { return b.getDateCreated().getTime() - a.getDateCreated().getTime(); });
     var removed = 0;
     files.slice(BACKUP_KEEP).forEach(function (f) { f.setTrashed(true); removed++; });

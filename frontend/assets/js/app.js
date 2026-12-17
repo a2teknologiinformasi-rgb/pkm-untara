@@ -1,10 +1,17 @@
+/*!
+ * PKM-UNTARA Management System
+ * Copyright (c) 2026 Fatur Rizky Fahriansyah. All rights reserved.
+ * No permission is granted to reproduce, redistribute, commercially exploit, or claim authorship of this project
+ * without prior written permission from the copyright holder, except as otherwise permitted by applicable law.
+ */
 /**
  * app.js — Dashboard panitia (PWA, SPA berbasis hash).
  * Menu tampil sesuai hak akses; keputusan akses tetap di server.
  */
 import { api, apiRaw, apiUrl, setApiUrl, getToken, setToken, clearToken, deviceLabel } from './api.js';
-import { esc, $, $$, toast, busy, openDialog, confirmDialog, errorText, icon, dateTime, showMsg } from './ui.js';
+import { esc, $, $$, toast, busy, openDialog, confirmDialog, errorText, icon, dateTime, showMsg, initials, reducedMotion, identityLine } from './ui.js';
 import { registerSW, notifyDevice, setBadge } from './pwa.js';
+import { creditFooter, aboutHtml } from './brand.js';
 import { renderUji } from './poc.js';
 import { beranda } from './views/beranda.js';
 import { tugas, agenda, struktur, dokumen, kontak } from './views/kepanitiaan.js';
@@ -28,9 +35,12 @@ export function can(user, modul, levels) {
 }
 const any = (u, m) => can(u, m, ['K', 'D', 'S', 'A', 'L']);
 
-const ICON_MAP = { beranda: 'home', tugas: 'test', agenda: 'log', struktur: 'users', pengguna: 'users', dokumen: 'log', kontak: 'user', keuangan: 'settings',
-  rundown: 'log', inventaris: 'settings', registrasi: 'users', peserta: 'users', konsumsi: 'home', materi: 'log', dokumentasi: 'home', evaluasi: 'test',
-  sertifikat: 'log', laporan: 'log', game: 'test', pengaturan: 'settings', audit: 'log', uji: 'test', akun: 'user' };
+const ICON_MAP = { beranda: 'home', tugas: 'tasks', agenda: 'calendar', struktur: 'org', pengguna: 'shield', dokumen: 'file', kontak: 'contact', keuangan: 'wallet',
+  rundown: 'clipboard', inventaris: 'box', registrasi: 'userplus', peserta: 'idcard', konsumsi: 'coffee', materi: 'book', dokumentasi: 'camera', evaluasi: 'star',
+  sertifikat: 'award', laporan: 'chart', game: 'game', pengaturan: 'sliders', audit: 'activity', uji: 'test', akun: 'user', tentang: 'info' };
+/** Label pendek untuk navigasi bawah HP (agar tidak terpotong dua baris). */
+const SHORT = { registrasi: 'Registrasi', agenda: 'Agenda', beranda: 'Beranda', tugas: 'Tugas' };
+const LOGO = '../assets/img/logo-mark.png';
 
 const NAV = [
   { group: 'Utama', items: [{ id: 'beranda', label: 'Beranda', show: () => true, view: beranda }] },
@@ -59,10 +69,11 @@ const NAV = [
     { id: 'sertifikat', label: 'Sertifikat', show: (u) => can(u, 'sertifikat', ['K', 'L']), view: sertifikat },
     { id: 'laporan', label: 'Laporan & arsip', show: () => true, view: laporan }] },
   { group: 'Sistem', items: [
-    { id: 'pengaturan', label: 'Pengaturan', show: (u) => can(u, 'pengaturan', ['K', 'L']), view: pengaturan },
+    { id: 'pengaturan', label: 'Pengaturan', show: (u) => can(u, 'pengaturan', ['K', 'L']) || can(u, 'kegiatan', ['K', 'L']), view: pengaturan },
     { id: 'audit', label: 'Audit log', show: (u) => can(u, 'audit', ['K', 'L']), view: audit },
     { id: 'uji', label: 'Uji sistem', show: (u) => can(u, 'uji', ['K', 'L']), view: (m, c) => renderUji(m, c.user, can) },
-    { id: 'akun', label: 'Akun saya', show: () => true, view: akun }] }
+    { id: 'akun', label: 'Akun saya', show: () => true, view: akun },
+    { id: 'tentang', label: 'Tentang sistem', show: () => true, view: tentang }] }
 ];
 const ALL = NAV.flatMap((g) => g.items);
 
@@ -72,7 +83,9 @@ function ctxFor() {
   const u = state.user;
   return {
     user: u,
-    isAdmin: can(u, '__admin__', []) || !!(u.perms['*'] && u.perms['*'].includes('K')),
+    // Role sistem dipisah: Admin = kelola akun & sistem; Ketua = keputusan kegiatan. Keduanya dicek dari izin, bukan dari jabatan.
+    isAdmin: can(u, 'pengguna', ['K']),
+    isKetua: can(u, 'keputusan', ['K']),
     can: (m, l) => can(u, m, l),
     logout,
     forceLogout: () => { clearToken(); state.user = null; localStorage.removeItem(KEY_USER); go('masuk'); },
@@ -119,53 +132,119 @@ async function route() {
   const main = renderShell(page);
   try { await item.view(main, ctxFor()); }
   catch (e) { main.innerHTML = `<div class="alert err">${esc(errorText(e))}</div><button class="btn secondary" id="again">Coba lagi</button>`; const b = $('#again'); if (b) b.addEventListener('click', route); }
+  finally { main.removeAttribute('aria-busy'); }
   pollNotifications();
 }
 
 // ====================================================================== shell
+/**
+ * Kerangka (sidebar, topbar, navigasi bawah) dibuat sekali per sesi; saat pindah halaman hanya
+ * status menu aktif yang diperbarui dan <main> diganti elemen baru (event listener halaman lama ikut hilang).
+ */
+function shellKey(u) { return u.id + '|' + JSON.stringify(u.perms || {}); }
+const KEY_SIDEBAR = 'pkm.sidebarCiut';
+
 function renderShell(active) {
   const u = state.user;
   const groups = NAV.map((g) => ({ group: g.group, items: g.items.filter((n) => n.show(u)) })).filter((g) => g.items.length);
   const visible = groups.flatMap((g) => g.items);
-  const prefer = ['beranda', 'tugas', can(u, 'peserta', ['K']) ? 'registrasi' : 'agenda'];
-  const primary = prefer.map((id) => visible.find((n) => n.id === id)).filter(Boolean);
-  const link = (n) => `<a href="#/${n.id}" class="${n.id === active ? 'active' : ''}" ${n.id === active ? 'aria-current="page"' : ''}>${icon(ICON_MAP[n.id] || 'log')}<span>${esc(n.label)}</span></a>`;
-  root.innerHTML = `
-    <div id="net-banner"></div>
-    <header class="topbar">
-      <a class="brand" href="#/beranda"><span class="brand-mark">3A2</span><span>PKM 3A2</span></a>
-      <span class="spacer"></span>
-      <button class="bell" id="bell" type="button" aria-label="Notifikasi">${icon('bell')}<span class="count hidden" id="bell-n">0</span></button>
-      <span class="user-chip">${esc(u.nama)}</span>
-    </header>
-    <div class="layout">
-      <aside class="sidebar"><nav aria-label="Menu utama">${groups.map((g) => `<div class="nav-group">${esc(g.group)}</div>${g.items.map(link).join('')}`).join('')}</nav></aside>
-      <main class="content" id="main" tabindex="-1"></main>
-    </div>
-    <nav class="bottom-nav" aria-label="Navigasi">${primary.map(link).join('')}
-      <button type="button" id="open-menu" aria-haspopup="dialog">${icon('menu')}<span>Menu</span></button></nav>`;
-  $('#open-menu').addEventListener('click', () => openDrawer(groups, active));
-  $('#bell').addEventListener('click', openNotifications);
+  const current = visible.find((n) => n.id === active);
+  const groupOf = groups.find((g) => g.items.some((n) => n.id === active));
+  if (root.dataset.shell !== shellKey(u) || !$('#main')) buildShell(u, groups, visible);
+  $$('[data-nav]').forEach((a) => {
+    const on = a.dataset.nav === active;
+    a.classList.toggle('active', on);
+    if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  });
+  const t = $('#page-title');
+  if (t) t.innerHTML = `<span class="crumb">${esc(groupOf ? groupOf.group : '')}</span><strong>${esc(current ? current.label : '')}</strong>`;
+  document.title = `${current ? current.label + ' · ' : ''}PKM-UNTARA`;
+  const old = $('#main');
+  const main = document.createElement('main');
+  main.className = 'content page-enter';
+  main.id = 'main';
+  main.tabIndex = -1;
+  main.setAttribute('aria-busy', 'true');
+  old.replaceWith(main);
+  window.scrollTo(0, 0);
   updateNetBanner();
   renderBell();
-  return $('#main');
+  return main;
 }
 
-function openDrawer(groups, active) {
+function buildShell(u, groups, visible) {
+  const prefer = ['beranda', 'tugas', can(u, 'peserta', ['K']) ? 'registrasi' : 'agenda'];
+  const primary = prefer.map((id) => visible.find((n) => n.id === id)).filter(Boolean);
+  const link = (n) => `<a href="#/${n.id}" data-nav="${n.id}" title="${esc(n.label)}">${icon(ICON_MAP[n.id] || 'log')}<span class="lbl">${esc(n.label)}</span></a>`;
+  const tab = (n) => `<a href="#/${n.id}" data-nav="${n.id}"><span class="ib">${icon(ICON_MAP[n.id] || 'log')}</span><span>${esc(SHORT[n.id] || n.label)}</span></a>`;
+  const roles = identityLine(u);
+  let ciut = false;
+  try { ciut = localStorage.getItem(KEY_SIDEBAR) === '1'; } catch { /* abaikan */ }
+  root.dataset.shell = shellKey(u);
+  root.innerHTML = `
+    <div class="layout shell ${ciut ? 'collapsed' : ''}" id="shell">
+      <aside class="sidebar" aria-label="Menu samping">
+        <a class="side-brand" href="#/beranda"><img src="${LOGO}" alt="" width="44" height="44"><span><strong>PKM-UNTARA</strong><small>Pengabdian Kepada Masyarakat</small></span></a>
+        <nav aria-label="Menu utama">${groups.map((g) => `<div class="nav-group">${esc(g.group)}</div>${g.items.map(link).join('')}`).join('')}</nav>
+        <div class="side-foot">
+          <div class="side-user"><span class="avatar">${esc(initials(u.nama))}</span><span class="lbl"><strong>${esc(u.nama)}</strong><small>${esc(roles)}</small></span></div>
+          <button type="button" class="side-btn" id="side-logout" title="Keluar">${icon('logout')}<span class="lbl">Keluar</span></button>
+          <button type="button" class="side-btn" id="side-toggle" aria-pressed="${ciut}" title="Ciutkan/lebarkan menu">${icon('chevrons')}<span class="lbl">Ciutkan menu</span></button>
+        </div>
+      </aside>
+      <div class="main-col">
+        <div id="net-banner"></div>
+        <header class="topbar">
+          <a class="brand" href="#/beranda"><img class="brand-logo" src="${LOGO}" alt="" width="34" height="34"><span class="brand-text"><strong>PKM-UNTARA</strong><small>Universitas Tangerang Raya</small></span></a>
+          <div class="page-title" id="page-title"></div>
+          <span class="spacer"></span>
+          <button class="bell" id="bell" type="button" aria-label="Notifikasi">${icon('bell')}<span class="count hidden" id="bell-n">0</span></button>
+          <a class="user-chip" href="#/akun" title="Akun saya"><span class="avatar sm">${esc(initials(u.nama))}</span><span class="nm">${esc(u.nama)}</span></a>
+        </header>
+        <main class="content" id="main" tabindex="-1"></main>
+        <footer class="app-footer" id="app-footer">${creditFooter('app', '#/tentang')}</footer>
+      </div>
+    </div>
+    <nav class="bottom-nav" aria-label="Navigasi">${primary.map(tab).join('')}
+      <button type="button" id="open-menu" aria-haspopup="dialog"><span class="ib">${icon('menu')}</span><span>Menu</span></button></nav>`;
+  $('#open-menu').addEventListener('click', () => openDrawer(groups));
+  $('#bell').addEventListener('click', openNotifications);
+  $('#side-logout').addEventListener('click', logout);
+  $('#side-toggle').addEventListener('click', () => {
+    const sh = $('#shell');
+    const on = !sh.classList.contains('collapsed');
+    sh.classList.toggle('collapsed', on);
+    $('#side-toggle').setAttribute('aria-pressed', String(on));
+    try { localStorage.setItem(KEY_SIDEBAR, on ? '1' : '0'); } catch { /* abaikan */ }
+  });
+}
+
+function openDrawer(groups) {
+  const active = (location.hash.replace(/^#\/?/, '') || '').split(/[/?]/)[0];
   const back = document.createElement('div');
   back.className = 'drawer-backdrop';
   const dr = document.createElement('div');
   dr.className = 'drawer';
   dr.setAttribute('role', 'dialog');
   dr.setAttribute('aria-label', 'Menu');
-  dr.innerHTML = `<div class="drawer-head"><strong>Menu</strong><button type="button" class="btn ghost small" id="drawer-close">Tutup</button></div>` + groups.map((g) => `<div class="nav-group">${esc(g.group)}</div>` + g.items.map((n) => `<a href="#/${n.id}" class="${n.id === active ? 'active' : ''}">${icon(ICON_MAP[n.id] || 'log')}${esc(n.label)}</a>`).join('')).join('') +
+  dr.innerHTML = `<div class="drawer-grip" aria-hidden="true"></div><div class="drawer-head"><span class="drawer-brand"><img src="${LOGO}" alt="" width="30" height="30"><strong>Menu</strong></span><button type="button" class="btn ghost small" id="drawer-close">Tutup</button></div>` + groups.map((g) => `<div class="nav-group">${esc(g.group)}</div>` + g.items.map((n) => `<a href="#/${n.id}" class="${n.id === active ? 'active' : ''}">${icon(ICON_MAP[n.id] || 'log')}${esc(n.label)}</a>`).join('')).join('') +
     `<button type="button" class="danger" id="drawer-logout">${icon('logout')}Keluar</button>`;
   const onKey = (e) => { if (e.key === 'Escape') close(); };
-  const close = () => { back.remove(); dr.remove(); document.removeEventListener('keydown', onKey); };
+  let closed = false;
+  const close = () => {
+    if (closed) return;
+    closed = true;
+    document.removeEventListener('keydown', onKey);
+    back.classList.remove('open'); dr.classList.remove('open');
+    back.classList.add('closing');
+    const done = () => { back.remove(); dr.remove(); };
+    if (reducedMotion()) done(); else setTimeout(done, 260);
+  };
   document.addEventListener('keydown', onKey);
   back.addEventListener('click', close);
   dr.addEventListener('click', (e) => { if (e.target.closest('a')) close(); });
   document.body.append(back, dr);
+  requestAnimationFrame(() => { back.classList.add('open'); dr.classList.add('open'); });
   $('#drawer-logout').addEventListener('click', () => { close(); logout(); });
   $('#drawer-close').addEventListener('click', close);
 }
@@ -189,6 +268,8 @@ function renderBell() {
   if (!n) return;
   const read = readIds();
   const unread = state.notif.items.filter((i) => !read.has(i.id)).length;
+  const prev = Number(n.textContent) || 0;
+  if (unread > prev) { const bell = $('#bell'); bell.classList.remove('ring'); void bell.offsetWidth; bell.classList.add('ring'); }
   n.textContent = unread;
   n.classList.toggle('hidden', !unread);
   setBadge(unread);
@@ -212,9 +293,10 @@ setInterval(() => { if (state.user) pollNotifications(); }, 60000);
 function openNotifications() {
   const read = readIds();
   const items = state.notif.items;
-  const d = openDialog(`<h2>Notifikasi</h2>
-    <ul class="list">${items.map((n) => `<li class="notif-item ${read.has(n.id) ? '' : 'unread'}"><div class="title">${esc(n.judul)}</div><div class="small">${esc(n.isi)}</div>
-      <a class="small" href="#/${esc(n.link || 'beranda')}" data-close>Buka</a></li>`).join('') || '<li class="empty">Tidak ada notifikasi.</li>'}</ul>
+  const LV = { err: 'alert', warn: 'clock', info: 'info' };
+  const d = openDialog(`<h2 class="dlg-title">${icon('bell')}Notifikasi</h2>
+    <ul class="list">${items.map((n) => `<li class="notif-item lv-${esc(n.level || 'info')} ${read.has(n.id) ? '' : 'unread'}"><span class="notif-ico">${icon(LV[n.level] || 'info')}</span><div class="notif-body"><div class="title">${esc(n.judul)}</div><div class="small">${esc(n.isi)}</div>
+      <a class="small" href="#/${esc(n.link || 'beranda')}" data-close>Buka</a></div></li>`).join('') || `<li class="empty">${icon('check')}<div>Tidak ada notifikasi.</div></li>`}</ul>
     <div class="dialog-actions"><button class="btn secondary" id="nr">Muat ulang</button><button class="btn" data-close>Tandai dibaca</button></div>`, {
     onClose: () => { const s = readIds(); items.forEach((i) => s.add(i.id)); saveRead(s); renderBell(); }
   });
@@ -223,8 +305,20 @@ function openNotifications() {
 
 // ====================================================================== halaman publik aplikasi
 function authCard(inner) {
-  root.innerHTML = `<div class="auth-wrap"><div class="auth-card">
-    <div class="brand"><span class="brand-mark">3A2</span><span>Sistem Manajemen PKM 3A2</span></div>${inner}</div></div>`;
+  root.dataset.shell = '';
+  root.innerHTML = `<div class="auth-wrap">
+    <div class="auth-card">
+      <div class="auth-brand-c"><img class="auth-logo-c" src="../assets/img/logo-pkm-untara.png" alt="Logo PKM-UNTARA" width="96" height="96">
+        <strong>PKM-UNTARA</strong><span>Sistem Manajemen Pengabdian Kepada Masyarakat<br>Universitas Tangerang Raya</span></div>
+      ${inner}</div>
+    <footer class="auth-footer">${creditFooter('auth', '../#/tentang')}</footer></div>`;
+}
+
+/** Halaman Tentang sistem (semua pengguna). */
+async function tentang(main) {
+  let server = '';
+  try { server = (await api('poc.ping')).version || ''; } catch { /* offline: tampilkan versi frontend saja */ }
+  main.innerHTML = aboutHtml({ serverVersion: server });
 }
 
 function pwField(id, label, autocomplete, hint = '') {
@@ -273,7 +367,7 @@ function viewApiSetup() {
 function viewLogin() {
   authCard(`
     <h1>Masuk panitia</h1>
-    <p class="muted small">Gunakan nomor WhatsApp yang didaftarkan Ketua/Admin.</p>
+    <p class="muted small">Masuk dengan nomor WhatsApp yang terdaftar di akun Anda.</p>
     <div id="msg"></div>
     <form id="f" novalidate>
       <div class="field"><label for="phone">Nomor WhatsApp</label>
@@ -282,7 +376,8 @@ function viewLogin() {
       <button class="btn block" type="submit">Masuk</button>
     </form>
     <p class="center mt-16"><a href="#/lupa">Lupa kata sandi?</a></p>
-    <p class="center small muted">Belum punya akun? Akun dibuat oleh Ketua/Admin.<br><a href="../">Kembali ke situs publik</a></p>`);
+    <p class="auth-note">Belum memiliki akun? Hubungi Administrator PKM-UNTARA untuk mendapatkan akses.</p>
+    <p class="center small mb-0"><a href="../">Kembali ke situs publik</a></p>`);
   bindPwToggles();
   $('#f').addEventListener('submit', async (e) => {
     e.preventDefault();

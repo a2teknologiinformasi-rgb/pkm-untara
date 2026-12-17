@@ -1,3 +1,8 @@
+/*!
+ * PKM-UNTARA Management System — Copyright (c) 2026 Fatur Rizky Fahriansyah. All rights reserved.
+ * Proprietary software, see LICENSE. No reproduction, redistribution, commercial exploitation, or claim of
+ * authorship without prior written permission, except as otherwise permitted by applicable law.
+ */
 /**
  * Game & undian (panitia): buat game kuis live (gaya Kahoot) atau mandiri (gaya Quizizz),
  * layar pembawa acara untuk proyektor, hasil & peringkat, serta Roda undian peserta.
@@ -27,14 +32,15 @@ export async function game(main, ctx) {
 async function gameTab(box, ctx) {
   const [sessions, soal, pub] = await Promise.all([api('game.list'), api('crud.list', { entity: 'soal' }), api('settings.public')]);
   const banks = {};
-  soal.forEach((q) => { banks[q.bank] = (banks[q.bank] || 0) + 1; });
+  const latihan = {};
+  soal.forEach((q) => { banks[q.bank] = (banks[q.bank] || 0) + 1; if (q.jenis === 'Latihan') latihan[q.bank] = (latihan[q.bank] || 0) + 1; });
   const bankNames = Object.keys(banks).sort();
   box.innerHTML = `
     <section class="card"><h2>Buat game baru</h2>
       ${bankNames.length ? `<form id="gf">
         <div class="field"><label for="g-j">Judul game</label><input id="g-j" maxlength="100" placeholder="Contoh: Cerdas Cermat Kebangsaan"></div>
         <div class="grid two">
-          <div class="field"><label for="g-b">Bank soal</label><select id="g-b">${bankNames.map((b) => `<option value="${esc(b)}">${esc(b)} (${banks[b]} soal)</option>`).join('')}</select></div>
+          <div class="field"><label for="g-b">Bank soal</label><select id="g-b">${bankNames.map((b) => `<option value="${esc(b)}">${esc(b)} (${banks[b]} soal)</option>`).join('')}</select><div class="hint" id="g-bh"></div></div>
           <div class="field"><label for="g-m">Mode</label><select id="g-m"><option value="live">Live: semua bersamaan, dipandu MC</option><option value="mandiri">Mandiri: kerjakan sendiri-sendiri</option></select></div>
           <div class="field"><label for="g-d">Waktu per soal</label><select id="g-d">${[10, 15, 20, 30, 45, 60].map((d) => `<option ${d === 20 ? 'selected' : ''} value="${d}">${d} detik</option>`).join('')}</select></div>
           <div class="field"><label for="g-n">Jumlah soal maksimal</label><input id="g-n" type="number" min="1" max="50" value="10" inputmode="numeric"></div>
@@ -51,11 +57,17 @@ async function gameTab(box, ctx) {
       ${s.juara && s.juara.length ? `<div class="meta">Juara: ${s.juara.map((j, i) => `${i + 1}. ${esc(j.nama)} (${Number(j.skor).toLocaleString('id-ID')})`).join(' · ')}</div>` : ''}
       <div class="actions">${s.status !== 'selesai' ? '<button class="btn small" data-open>Buka layar</button>' : '<button class="btn secondary small" data-res>Hasil lengkap</button>'}</div></li>`).join('') || '<li class="empty">Belum ada game.</li>'}</ul></section>`;
   const f = $('#gf', box);
+  const bankHint = () => {
+    const b = $('#g-b', box).value; const n = latihan[b] || 0;
+    $('#g-bh', box).innerHTML = n ? `<span class="warn-t">${n} soal berjenis Latihan: soal dan kuncinya terlihat publik di halaman Kuis & permainan. Untuk game berhadiah, pakai jenis Pre-test/Post-test.</span>` : 'Soal bank ini tidak tampil di latihan publik.';
+  };
+  if (f) { bankHint(); $('#g-b', box).addEventListener('change', bankHint); }
   if (f) f.addEventListener('submit', async (e) => {
     e.preventDefault();
     const done = busy(e.submitter, 'Membuat…');
     try {
       const r = await api('game.create', { judul: $('#g-j', box).value, bank: $('#g-b', box).value, mode: $('#g-m', box).value, durasi: $('#g-d', box).value, maks: $('#g-n', box).value, identitas: $('#g-i', box).value, acak: $('#g-a', box).checked });
+      if (r.peringatan) toast(r.peringatan, 'warn');
       openHost(r.st.id, pub.url_situs, () => gameTab(box, ctx));
     } catch (err) { toast(errorText(err), 'err'); }
     done();

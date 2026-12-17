@@ -50,7 +50,7 @@ var Dashboard = {
     out.panitia = { aktif: refs.members.length, divisi: refs.divisions.length };
 
     // Tugas: sesuai hak lihat pengguna.
-    var canTasks = Perm.isAdmin(ctx) || (ctx.perms.tugas || []).length;
+    var canTasks = Perm.isSuper(ctx) || (ctx.perms.tugas || []).length;
     if (canTasks) {
       var tasks = Crud.list(ctx, 'tugas').filter(function (t) { return t.status !== 'Dibatalkan'; });
       var today = Util.todayWib();
@@ -73,6 +73,14 @@ var Dashboard = {
         }).filter(function (x) { return x.total; })
       };
     }
+    // Tugas milik pengguna sendiri (PIC), untuk kartu "Tugas saya" di dashboard.
+    var me = ctx.member ? ctx.member.id : '';
+    var todayMe = Util.todayWib();
+    out.tugasSaya = !me ? [] : Crud.activeRows({ sheet: 'Tasks' })
+      .filter(function (t) { return t.pic_member_id === me && t.status !== 'Selesai' && t.status !== 'Dibatalkan'; })
+      .sort(function (a, b) { return (a.tenggat || '9999') < (b.tenggat || '9999') ? -1 : 1; })
+      .slice(0, 6)
+      .map(function (t) { return { id: t.id, judul: t.judul, tenggat: t.tenggat || '', status: t.status, prioritas: t.prioritas || '', terlambat: !!(t.tenggat && t.tenggat < todayMe) }; });
     var nowIso = Util.nowIso();
     out.agenda = Crud.activeRows({ sheet: 'Agenda' }).filter(function (a) { return a.mulai >= nowIso || (a.selesai && a.selesai >= nowIso); })
       .sort(function (a, b) { return a.mulai < b.mulai ? -1 : 1; }).slice(0, 4)
@@ -108,7 +116,7 @@ var Dashboard = {
     // Eskalasi: koordinator melihat tugas divisinya yang terlambat >= 1 hari; Ketua melihat >= 3 hari.
     var divs = Crud.refs().divisions;
     var myDiv = divs.filter(function (d) { return d.coordinator_member_id === memberId; }).map(function (d) { return d.id; });
-    var isAdmin = Perm.isAdmin(ctx);
+    var isKetua = Perm.isKetua(ctx);
     var escCoord = 0, escAdmin = 0;
     Crud.activeRows({ sheet: 'Tasks' }).forEach(function (t) {
       if (!t.tenggat || t.status === 'Selesai' || t.status === 'Dibatalkan') return;
@@ -117,7 +125,7 @@ var Dashboard = {
       if (late >= 3) escAdmin++;
     });
     if (escCoord) list.push({ id: 'esc-k-' + today + '-' + escCoord, level: 'warn', judul: 'Eskalasi divisi', isi: escCoord + ' tugas di divisi Anda terlambat.', link: 'tugas' });
-    if (isAdmin && escAdmin) list.push({ id: 'esc-a-' + today + '-' + escAdmin, level: 'err', judul: 'Eskalasi ke Ketua', isi: escAdmin + ' tugas terlambat 3 hari atau lebih.', link: 'tugas' });
+    if (isKetua && escAdmin) list.push({ id: 'esc-a-' + today + '-' + escAdmin, level: 'err', judul: 'Eskalasi ke Ketua', isi: escAdmin + ' tugas terlambat 3 hari atau lebih.', link: 'tugas' });
 
     Crud.activeRows({ sheet: 'Agenda' }).forEach(function (a) {
       var d = Dashboard.ymdOf(a.mulai);
@@ -127,11 +135,11 @@ var Dashboard = {
       }
     });
     var exp = Crud.activeRows({ sheet: 'Expenses' });
-    if (isAdmin) {
+    if (isKetua) {
       var waitDecision = exp.filter(function (e) { return ['Diajukan', 'Diverifikasi'].indexOf(e.status_pengajuan) !== -1; }).length;
       if (waitDecision) list.push({ id: 'exp-dec-' + waitDecision + '-' + today, level: 'warn', judul: 'Menunggu persetujuan', isi: waitDecision + ' pengajuan pengeluaran perlu keputusan Anda.', link: 'keuangan' });
     }
-    if (Perm.has(ctx.perms, 'keuangan', ['K']) && !isAdmin) {
+    if (Perm.has(ctx.perms, 'keuangan', ['K']) && !isKetua) {
       var waitVerify = exp.filter(function (e) { return e.status_pengajuan === 'Diajukan'; }).length;
       if (waitVerify) list.push({ id: 'exp-ver-' + waitVerify + '-' + today, level: 'warn', judul: 'Perlu verifikasi', isi: waitVerify + ' pengajuan pengeluaran menunggu verifikasi.', link: 'keuangan' });
     }
@@ -141,7 +149,7 @@ var Dashboard = {
     }
     exp.filter(function (e) { return Crud.isOwn(ctx, Crud.def('pengeluaran'), e) && ['Ditolak', 'Perlu revisi'].indexOf(e.status_pengajuan) !== -1; })
       .forEach(function (e) { list.push({ id: 'exp-own-' + e.id + '-' + e.status_pengajuan, level: 'warn', judul: 'Pengajuan ' + e.status_pengajuan.toLowerCase(), isi: e.penerima + ' Rp' + Number(e.nominal).toLocaleString('id-ID'), link: 'keuangan' }); });
-    if (isAdmin || Perm.has(ctx.perms, 'publikasi', ['K'])) {
+    if (Perm.has(ctx.perms, 'publikasi', ['K'])) {
       var pend = Crud.activeRows({ sheet: 'Materials' }).filter(function (m) { return m.status_publikasi === 'Diajukan'; }).length +
         Crud.activeRows({ sheet: 'Media' }).filter(function (m) { return m.status_publikasi === 'Diajukan'; }).length;
       if (pend) list.push({ id: 'pub-' + pend + '-' + today, level: 'info', judul: 'Konten menunggu persetujuan', isi: pend + ' materi/dokumentasi diajukan untuk situs publik.', link: 'materi' });

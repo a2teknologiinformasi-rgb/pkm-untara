@@ -1,9 +1,14 @@
-# Sistem Manajemen PKM 3A2
+# PKM-UNTARA
 
-Sistem informasi kegiatan Pengabdian kepada Masyarakat kelas 3A2 Teknologi Informasi, Universitas Tangerang Raya.
+**PKM-UNTARA — Sistem Manajemen Pengabdian Kepada Masyarakat, Universitas Tangerang Raya**
+
+Developed & Designed by **Fatur Rizky Fahriansyah**, System Designer, Developer & Project Creator.
+Copyright (c) 2026 Fatur Rizky Fahriansyah. All rights reserved. Lihat [`LICENSE`](LICENSE) (proprietary, bukan open-source) dan [`KEPEMILIKAN_DAN_HAK_CIPTA.md`](KEPEMILIKAN_DAN_HAK_CIPTA.md).
+
+Pelaksana kegiatan: Mahasiswa Kelas 3A2 Program Studi Teknologi Informasi, Universitas Tangerang Raya.
 Mitra: SMKS Gyokai Kompeten Indonesia, Jeungjing, Cisoka, Kabupaten Tangerang.
 
-**Status:** v1.1.0 — semua modul dibangun dan lulus uji lokal; menunggu deploy dan Uji Sistem di Google sungguhan. Lihat [`PROJECT_STATUS.md`](PROJECT_STATUS.md).
+**Status:** v1.3.0 (role sistem Admin dan Ketua terpisah dari jabatan kepanitiaan). Semua modul sudah dibangun, identitas dan tampilan baru sudah diterapkan, dan semua uji lokal lulus. Langkah berikutnya: deploy dan Uji Sistem di Google sungguhan. Lihat [`PROJECT_STATUS.md`](PROJECT_STATUS.md) dan [`AUDIT_DAN_REKOMENDASI.md`](AUDIT_DAN_REKOMENDASI.md).
 
 ## Fitur
 
@@ -16,7 +21,8 @@ Mitra: SMKS Gyokai Kompeten Indonesia, Jeungjing, Cisoka, Kabupaten Tangerang.
 - **Game:** kuis live gaya Kahoot (layar proyektor + HP peserta, PIN, papan peringkat, podium), mode mandiri gaya Quizizz, permainan latihan gaya Wordwall (Pasangkan, Susun kata, Benar/Salah kilat), roda undian doorprize.
 - **Hasil:** sertifikat PDF massal dengan nomor unik + QR verifikasi publik, laporan PDF/DOCX/Excel dari database dengan alur persetujuan, arsip.
 - **Aplikasi PWA:** pasang ke Layar Utama iPhone, bisa dibuka offline, lonceng notifikasi + badge ikon + notifikasi perangkat, ringkasan harian WhatsApp (MPWA).
-- **Keamanan:** PBKDF2 + salt + pepper, sesi token ter-hash, izin per modul di server, audit log, backup harian.
+- **Keamanan:** PBKDF2 + salt + pepper, sesi token ter-hash, izin per modul di server, batas laju per perangkat dan global, audit log, backup harian.
+- **Tampilan (v1.2):** design system navy–royal blue–oranye dari logo, dashboard dengan skor kesiapan, Tugas saya, dan Mode Hari-H; sidebar yang bisa diciutkan; animasi ringan yang menghormati `prefers-reduced-motion`; halaman **Tentang sistem**.
 
 ## Teknologi
 
@@ -34,8 +40,9 @@ Mitra: SMKS Gyokai Kompeten Indonesia, Jeungjing, Cisoka, Kabupaten Tangerang.
 ## Perintah pengembang (Node.js 18+)
 
 ```bash
-npm test             # uji backend + modul + game dengan simulasi layanan Google
+npm test             # uji backend + modul + game + v1.2 + v1.3 (role & jabatan) dengan simulasi layanan Google
 npm run test:e2e     # uji browser ujung-ke-ujung (butuh Chrome/Playwright)
+npm run test:visual  # 4 ukuran layar, tanpa geser horizontal, atribusi, gerak dikurangi
 npm run build        # dist/Code.gs + DATABASE_SCHEMA.md
 npm run dev          # server lokal http://localhost:8787 dengan backend simulasi
 ```
@@ -45,3 +52,14 @@ Ubah kode backend di `backend/src/`, lalu `npm run build` sebelum menyalin `dist
 ## Keamanan
 
 Repository ini tidak berisi rahasia. API key MPWA, pepper, dan konfigurasi sensitif hanya disimpan di Script Properties Apps Script.
+
+## Pengembang & hak cipta
+
+| | |
+|---|---|
+| Developer | Fatur Rizky Fahriansyah |
+| Role | System Designer & Developer (System Designer, Developer & Project Creator) |
+| Project | PKM-UNTARA Management System |
+| Tahun | 2026 |
+
+Atribusi di aplikasi (footer dan halaman Tentang sistem) diatur dari satu berkas: `frontend/assets/js/brand.js`. Pustaka pihak ketiga tetap memakai lisensinya masing-masing; lihat `frontend/assets/vendor/THIRD_PARTY_LICENSES.md`.

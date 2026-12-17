@@ -1,4 +1,6 @@
-# Arsitektur Teknis — Sistem Manajemen PKM 3A2
+# Arsitektur Teknis — PKM-UNTARA (v1.3.0)
+
+PKM-UNTARA Management System. Copyright (c) 2026 Fatur Rizky Fahriansyah. All rights reserved. Dirancang dan dikembangkan oleh Fatur Rizky Fahriansyah (System Designer, Developer & Project Creator).
 
 Sesuai Dokumen Induk bagian 3 dan 13. Prinsip: **sederhana di depan, cerdas di belakang**.
 
@@ -8,7 +10,7 @@ Sesuai Dokumen Induk bagian 3 dan 13. Prinsip: **sederhana di depan, cerdas di b
 iPhone / laptop
   └─ GitHub Pages (statis, HTTPS)
        ├─ /          situs publik (public.js): beranda, tim, informasi, materi & video, kuis,
-       │             dokumentasi, evaluasi, verifikasi sertifikat, laporan, kontak
+       │             dokumentasi, evaluasi, verifikasi sertifikat, laporan, kontak, tentang sistem
        ├─ /app/      aplikasi panitia (app.js + views/*.js), PWA
        └─ /sw.js     service worker: cache berkas aplikasi (network-first), tidak meng-cache API
             │  POST text/plain  {action, token, requestId, device, data}
@@ -16,7 +18,7 @@ iPhone / laptop
   Google Apps Script Web App (berjalan sebagai akun proyek)
        Router → cek sesi → cek izin → modul → LockService (aksi tulis)
             ├─ Google Sheets   (1 spreadsheet, 41 sheet, tidak dibagikan)
-            ├─ Google Drive    (folder PKM 3A2 - Sistem, berkas privat; salinan publik di folder Publik)
+            ├─ Google Drive    (folder "PKM-UNTARA - Sistem" untuk instalasi baru; instalasi lama tetap dikenali lewat ID, berkas privat; salinan publik di folder Publik)
             ├─ Google Docs     (laporan → PDF/DOCX; Excel lewat Spreadsheet sementara)
             ├─ CacheService    (sesi, izin, konten publik 60 dtk, batas laju, idempotensi)
             ├─ Trigger         (backup 01.00 WIB, ringkasan WhatsApp 07.00 WIB)
@@ -165,3 +167,52 @@ Disusun dari database oleh `24_Reports.js` (bagian tanpa data ditulis "Data belu
 ## Batas Apps Script yang relevan (akun Gmail biasa)
 
 30 eksekusi bersamaan per pengguna, URL Fetch 20.000/hari, total waktu trigger 90 menit/hari, maksimal 6 menit per eksekusi. Karena Web App berjalan sebagai satu akun proyek, semua panitia berbagi batas ini. Desain: satu panggilan per layar, cache, aksi tulis singkat di dalam lock.
+
+
+## Tampilan v1.2 (PKM-UNTARA)
+
+- **Design system** ada di `frontend/assets/css/app.css` bagian 1 (token). Isinya:
+  - warna merek dari logo: navy `#002E7B`, royal blue `#1D5FD6`, oranye `#FE920A`, sky `#E9F1FF`;
+  - gradasi `--grad-navy`, `--grad-btn`, `--grad-orange`, `--grad-line`;
+  - skala huruf, jarak, radius, bayangan, dan gerak.
+
+  Komponen di bagian 4 hanya memakai token. Ganti tema dengan mengubah token.
+- **Kerangka dashboard** dibuat sekali per sesi (`buildShell` di `app.js`). Setiap pindah halaman, kerangka hanya memperbarui menu aktif, judul topbar, dan `<title>`, lalu mengganti `<main>` dengan elemen baru supaya pendengar event halaman lama ikut terbuang. `<main aria-busy="true">` menandai halaman yang masih memuat.
+- **Animasi** hanya memakai CSS (tanpa library):
+  - transisi halaman `.page-enter`;
+  - dialog dan toast masuk, laci menu meluncur;
+  - bar tumbuh (`transform: scaleX`), cincin kesiapan (SVG `stroke-dasharray`);
+  - hitung naik di dashboard (`countUp`, teks akhir sudah ada di DOM sejak awal).
+
+  `@media (prefers-reduced-motion: reduce)` mematikan semuanya.
+- **CSP tetap ketat**: tanpa atribut `style` inline. Lebar bar memakai kelas `.w0`–`.w100`, dan cincin memakai atribut presentasi SVG.
+- **Atribusi pengembang** terpusat di `frontend/assets/js/brand.js` (`BRAND`, `creditFooter()`, `aboutHtml()`, `copyrightYear()` dalam WIB). Di backend, atribusi ada di `APP.DEVELOPER` dan `APP.COPYRIGHT` (`00_Config.js`), plus banner `dist/Code.gs` dari `scripts/build-gs.js`.
+- **Batas laju** (`Router.rateLimit`) bekerja per perangkat dan, bila `rateGlobal` diisi, juga global per aksi. Keduanya memakai CacheService dengan jendela 10 menit.
+
+
+## Role sistem vs jabatan kepanitiaan (v1.3)
+
+| Konsep | Disimpan di | Fungsi |
+|---|---|---|
+| Role sistem | `Roles` + `RoleAssignments` (boleh lebih dari satu per orang; role Hari-H berbatas waktu) | Hak akses aplikasi, diperiksa di server (`Perm.has`, `Perm.isAdmin`, `Perm.isKetua`) |
+| Jabatan kepanitiaan | `Members.jabatan` | Kedudukan di struktur kegiatan; **tidak** memberi hak akses |
+
+Izin role bawaan (K = kelola, L = lihat; modul lain tanpa akses):
+
+| Role | Izin utama |
+|---|---|
+| **Admin** | `pengguna` K, `pengaturan` K (pengaturan sistem), `audit` K, `uji` K; lihat (L) modul kegiatan; **tanpa** `keuangan`, `keputusan`, dan `kegiatan` K |
+| **Ketua** | `kegiatan` K (identitas kegiatan), `keputusan` K (setujui pengeluaran, setujui/finalkan laporan), K di semua modul kegiatan termasuk `keuangan`; `pengguna`/`pengaturan`/`audit`/`uji` hanya L |
+| Wakil Ketua, Sekretariat, Bendahara, Koordinator, Anggota, Editor Publikasi, Petugas Hari-H | Sama seperti v1.2 (Wakil ditambah `kegiatan` L) |
+
+- `Perm.isAdmin(ctx)` artinya punya `pengguna` K.
+- `Perm.isKetua(ctx)` artinya punya `keputusan` K.
+- `Perm.isSuper(ctx)` (izin `*`) hanya untuk role kustom lama; role bawaan tidak memakainya.
+
+Kunci pengaturan punya `grup`:
+- `sistem` (nama sistem, URL, WhatsApp) diubah dengan izin `pengaturan` K;
+- `kegiatan` (lainnya) diubah dengan izin `kegiatan` K.
+
+Server menolak kunci di luar kewenangan.
+
+Urutan role utama untuk tampilan: admin, ketua, wakil, sekretariat, bendahara, koordinator, anggota, dst. (`ROLE_PRIORITY`). Frontend menampilkan "Admin Sistem | Ketua PKM-UNTARA" dari role utama + jabatan (`identityLine` di `ui.js`).

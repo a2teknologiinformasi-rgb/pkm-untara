@@ -1,3 +1,8 @@
+/*!
+ * PKM-UNTARA Management System — Copyright (c) 2026 Fatur Rizky Fahriansyah. All rights reserved.
+ * Proprietary software, see LICENSE. No reproduction, redistribution, commercial exploitation, or claim of
+ * authorship without prior written permission, except as otherwise permitted by applicable law.
+ */
 /**
  * Edukasi & dokumentasi: materi, bank soal, dokumentasi (galeri), evaluasi (formulir, hasil, input kertas/kios, evaluasi panitia).
  */

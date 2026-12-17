@@ -1,3 +1,8 @@
+/*!
+ * PKM-UNTARA Management System — Copyright (c) 2026 Fatur Rizky Fahriansyah. All rights reserved.
+ * Proprietary software, see LICENSE. No reproduction, redistribution, commercial exploitation, or claim of
+ * authorship without prior written permission, except as otherwise permitted by applicable law.
+ */
 /**
  * Uji browser ujung-ke-ujung v1.0 dengan Chrome ukuran iPhone (390x844, DPR 3, sentuh) + laptop.
  * Menguji frontend + logika backend yang sama (layanan Google disimulasikan). Bukan Safari iOS asli:
@@ -51,7 +56,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   };
   watch(page);
   const shot = (n, full = false) => page.screenshot({ path: path.join(SHOTS, n + '.png'), fullPage: full });
-  const go = async (hash) => { await page.goto(base + '/app/' + hash); await page.waitForSelector('#main .page-head, #main .tabs, #main .alert', { timeout: 20000 }); };
+  const go = async (hash) => { await page.goto(base + '/app/' + hash); await page.waitForSelector('#main .page-head, #main .dash-hero, #main .tabs, #main .alert', { timeout: 20000 }); };
   const ok = () => page.waitForSelector('.toast.ok');
   const dialog = 'dialog[open]';
   const ADMIN_PW = 'KetuaBaru#2027';
@@ -119,7 +124,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
     await page.fill('#u-nama', 'Siti Anggota');
     await page.fill('#u-phone', '0812 0000 0055');
     await page.selectOption('#u-div', { label: 'Acara' });
-    await page.selectOption('#u-role', 'anggota');
+    await page.check('input[name="u-role"][value="anggota"]');
     await page.click('#uf button[type=submit]');
     await page.waitForSelector('.secret-box');
     member.temp = (await page.textContent('.secret-box')).trim();

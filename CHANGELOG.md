@@ -1,5 +1,100 @@
 # Catatan Perubahan
 
+PKM-UNTARA Management System — Copyright (c) 2026 Fatur Rizky Fahriansyah. All rights reserved.
+Seluruh versi di bawah dirancang dan dikembangkan oleh **Fatur Rizky Fahriansyah** (System Designer, Developer & Project Creator).
+
+## 1.3.0 — 18 Desember 2026
+
+### Pemisahan role sistem dan jabatan kepanitiaan
+- **Role sistem** (hak akses aplikasi) dan **jabatan kepanitiaan** sekarang terpisah.
+  - Role sistem disimpan di `RoleAssignments`.
+  - Jabatan disimpan di `Members.jabatan` (Ketua, Wakil Ketua, Sekretaris, Bendahara, Koordinator Divisi, Anggota, atau isian lain).
+  - Jabatan tidak memberi hak akses apa pun.
+- Role gabungan **"Ketua/Admin" dihapus**, diganti dua role terpisah:
+  - **Admin**: kelola akun pengguna, pengaturan sistem, audit, dan uji sistem; hanya melihat data kegiatan. Admin tidak menyetujui keuangan atau laporan dan tidak mengubah identitas kegiatan.
+  - **Ketua**: kelola semua modul kegiatan, identitas kegiatan (izin baru `kegiatan`), dan keputusan (izin baru `keputusan`: setujui pengeluaran, setujui/finalkan laporan, eskalasi). Ketua tidak mengelola akun atau pengaturan sistem.
+- Satu orang boleh memegang beberapa role (contoh: Admin + Ketua). Admin bisa lebih dari satu.
+- Pengaman akun:
+  - Admin terakhir tidak bisa dicabut atau dinonaktifkan.
+  - Admin tidak bisa mencabut role Admin dari akunnya sendiri.
+  - Akun tidak pernah dihapus, hanya dinonaktifkan.
+- Pengaturan dibagi dua kelompok: **Identitas & data kegiatan** (Ketua) dan **Pengaturan sistem** (Admin). Isian yang bukan kewenangan pengguna tampil terkunci, dan server juga menolak perubahannya.
+- Aksi baru `members.setJabatan` (izin struktur K, yaitu Ketua/Sekretariat): mengubah jabatan saja, tanpa mengubah role.
+- Audit log mencatat perubahan nama, jabatan, dan role dalam format sebelum → sesudah.
+- Struktur (dashboard dan situs publik) menampilkan **Pengurus inti** berdasarkan jabatan.
+- Fungsi editor baru `aturAkunUtama()`. Fungsi ini memberi akun `ADMIN_PHONE` nama dari `ADMIN_NAME`, role Admin + Ketua, dan jabatan Ketua. Kata sandi dan sesi tidak diubah, dan tidak ada nama yang ditulis di kode.
+
+### Migrasi aman (otomatis saat `setup`)
+1. Role `admin` lama ("Ketua/Admin", akses penuh `*`) diubah menjadi Admin dengan izin terbatas. Izin yang sudah diubah sendiri oleh Admin tidak disentuh.
+2. Role `ketua` ditambahkan.
+3. Pemegang role admin yang jabatannya **Ketua** otomatis diberi role Ketua, sehingga tetap bisa menyetujui pengeluaran dan laporan.
+4. Admin lain **tidak** otomatis menjadi Ketua. Namanya dicatat di audit log (`migrasi_role_1_3`) untuk ditinjau.
+
+Akun, kata sandi, sesi, dan data tidak diubah. Tidak ada sheet atau kolom baru.
+
+### Tampilan
+- Dashboard: sapaan memakai nama akun yang login. Di bawahnya tampil "Role utama | Jabatan", misalnya "Admin Sistem | Ketua PKM-UNTARA".
+- Akun saya: Nama, Role sistem, Role tambahan, Jabatan.
+- Pengguna: role sistem dipilih lewat kotak centang (boleh lebih dari satu) disertai deskripsi; jabatan dipilih dari daftar standar.
+- Halaman masuk dirapikan:
+  - logo PKM-UNTARA di tengah kartu, ukuran sedang (96 px; 80 px di layar kecil);
+  - tanpa panel samping;
+  - teks "Belum memiliki akun? Hubungi Administrator PKM-UNTARA untuk mendapatkan akses.";
+  - tanpa tombol pendaftaran.
+
+### Uji
+- Baru: `tests/v13.test.js`, 12 uji yang mencakup:
+  - skenario Admin, Ketua, Admin+Ketua, pengguna biasa, jabatan Ketua tanpa role, dan nama dari akun;
+  - pengaman Admin;
+  - audit;
+  - pengurus inti;
+  - `aturAkunUtama`;
+  - migrasi v1.2 → v1.3.
+- Ditambah satu pemeriksaan tampilan untuk login, sapaan, profil, dan form role.
+
+## 1.2.0 — 18 Desember 2026
+
+### Identitas
+- Nama sistem **PKM 3A2 → PKM-UNTARA** (Pengabdian Kepada Masyarakat — Universitas Tangerang Raya). Kelas 3A2 tetap tampil sebagai penyelenggara/pelaksana.
+- Logo resmi PKM-UNTARA tanpa digambar ulang. Hanya latar putih di luar bingkai yang dibuat transparan.
+- Aset baru: `logo-pkm-untara.png`, `logo-mark.png`, ikon PWA 192/512, ikon maskable 512, ikon Apple.
+- Nama baru diterapkan di manifest PWA, nama aplikasi di HP (`PKM-UNTARA`), judul tab, sertifikat (logo bawaan PKM-UNTARA bila Admin belum mengunggah logo; warna navy/oranye), laporan, pesan akun WhatsApp, nama berkas backup, dan dokumentasi.
+- Format nomor bawaan: `{urut}/{kategori}/PKM-UNTARA/3A2/{bulan_romawi}/{tahun}`.
+- **Migrasi aman** `Settings.migrate()` (berjalan lewat `setup`): hanya mengganti nilai yang masih sama dengan bawaan lama, dan tidak mengganti format nomor bila sudah ada surat bernomor atau sertifikat terbit.
+
+### Desain & interaksi
+- Design system baru (CSS variables): warna merek dari logo, gradasi terukur, tipografi, jarak, radius, bayangan, gerak.
+- Komponen tombol (utama/aksen/sekunder/ghost/glass, spinner saat memproses), input dan select, tab, badge, alert berikon, tabel, kartu, dialog, toast, dan skeleton.
+- Dashboard baru:
+  - header gradasi berisi sapaan, tanggal, chip H-minus, cincin skor kesiapan, dan tombol cepat sesuai peran;
+  - kartu statistik berwarna dengan hitung naik;
+  - kartu **Tugas saya**, tugas prioritas, agenda garis waktu, keuangan, dan aktivitas;
+  - **Mode Hari-H** otomatis.
+- Sidebar navy dengan penanda oranye, **bisa diciutkan** (tersimpan), judul halaman di topbar, dan profil + keluar di sidebar. Navigasi bawah HP dengan indikator aktif dan label pendek. Laci menu meluncur halus.
+- Kerangka dashboard dibuat sekali (tidak berkedip saat pindah halaman). `<main>` diganti elemen baru tiap rute.
+- 30+ ikon konsisten per menu.
+- Situs publik baru: hero gradasi dengan logo, profil kegiatan, kartu Jelajahi, header lengket, footer navy.
+- Halaman masuk: panel identitas (laptop) dan kartu masuk di latar navy.
+- Notifikasi: ikon dan warna per tingkat, lonceng bergoyang saat ada yang baru.
+- Animasi ringan memakai CSS saja: transisi halaman, hover/tekan, kartu terangkat, dialog/toast masuk, progres tumbuh, podium naik. Semua mengikuti `prefers-reduced-motion`.
+
+### Atribusi pengembang & hak cipta
+- Footer "Developed & Designed by Fatur Rizky Fahriansyah", © tahun berjalan (otomatis, WIB), identitas PKM-UNTARA, dan versi. Footer tampil di situs publik (termasuk Cek sertifikat), halaman masuk, dan semua halaman dashboard.
+- Halaman **Tentang sistem** di dashboard dan situs publik: deskripsi, tujuan, versi, pengembang, tahun, teknologi, riwayat rilis.
+- Pusat data atribusi: `frontend/assets/js/brand.js` dan `APP.DEVELOPER` di backend. Respons `poc.ping` memuat `developer`.
+- `LICENSE` proprietary (all rights reserved), `frontend/assets/vendor/THIRD_PARTY_LICENSES.md`, `KEPEMILIKAN_DAN_HAK_CIPTA.md`, pemberitahuan hak cipta di kepala berkas kode dan banner `dist/Code.gs`, serta metadata `author`/`license` di `package.json` dan `<meta>` HTML.
+
+### Keamanan & perbaikan
+- **Batas laju global** per aksi publik (`rateGlobal`), sehingga mengganti ID perangkat tidak lagi bisa melewati batas: OTP 40, login 300, cek sertifikat 400, evaluasi 800, gabung game 900 per 10 menit.
+- **Peringatan kunci soal:** game yang memakai soal berjenis Latihan memberi peringatan, karena soal dan kuncinya terlihat di halaman latihan publik.
+- Pemangkasan backup mengenali nama lama dan baru.
+- Toast tampil di atas layar game. Durasinya menyesuaikan panjang pesan.
+
+### Uji
+- Baru: `tests/v12.test.js` (6 uji) dan `tests/visual.test.js` (9 pemeriksaan: 4 ukuran layar tanpa geser horizontal, Hari-H, sidebar ciut, gerak dikurangi, atribusi, tanpa error JS/CSP).
+- Hasil: 37/37 + 26/26 + 9/9 + 6/6 + 25/25 browser + 9/9 tampilan.
+- Struktur database tidak berubah (41 sheet).
+
 ## 1.1.0 — 17 Desember 2026
 
 ### Ditambahkan

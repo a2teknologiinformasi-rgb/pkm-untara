@@ -14,7 +14,7 @@ var AKUN_KAS = ['Tunai', 'Rekening Bendahara', 'E-wallet'];
 
 /** Hanya Admin atau Editor Publikasi yang boleh menerbitkan konten publik. */
 function requirePublisher(ctx) {
-  if (!Perm.isAdmin(ctx) && !Perm.has(ctx.perms, 'publikasi', ['K'])) {
+  if (!Perm.isSuper(ctx) && !Perm.has(ctx.perms, 'publikasi', ['K'])) {
     throw new AppError('FORBIDDEN', 'Hanya Admin atau Editor Publikasi yang boleh menerbitkan ke situs publik.');
   }
 }

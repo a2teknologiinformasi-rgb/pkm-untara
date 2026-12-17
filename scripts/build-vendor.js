@@ -1,4 +1,9 @@
 #!/usr/bin/env node
+/*!
+ * PKM-UNTARA Management System — Copyright (c) 2026 Fatur Rizky Fahriansyah. All rights reserved.
+ * Proprietary software, see LICENSE. No reproduction, redistribution, commercial exploitation, or claim of
+ * authorship without prior written permission, except as otherwise permitted by applicable law.
+ */
 /**
  * Siapkan library pihak ketiga untuk browser (tanpa CDN, sesuai Content Security Policy):
  *  - pdf-lib (MIT)            -> frontend/assets/vendor/pdf-lib.esm.min.js

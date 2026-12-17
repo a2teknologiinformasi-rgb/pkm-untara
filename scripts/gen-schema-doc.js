@@ -1,4 +1,9 @@
 #!/usr/bin/env node
+/*!
+ * PKM-UNTARA Management System — Copyright (c) 2026 Fatur Rizky Fahriansyah. All rights reserved.
+ * Proprietary software, see LICENSE. No reproduction, redistribution, commercial exploitation, or claim of
+ * authorship without prior written permission, except as otherwise permitted by applicable law.
+ */
 /** Buat docs/DATABASE_SCHEMA.md dari backend/src/02_Schema.js (sumber tunggal). */
 const fs = require('fs');
 const path = require('path');

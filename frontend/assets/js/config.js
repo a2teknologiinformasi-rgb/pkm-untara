@@ -1,3 +1,8 @@
+/*!
+ * PKM-UNTARA Management System — Copyright (c) 2026 Fatur Rizky Fahriansyah. All rights reserved.
+ * Proprietary software, see LICENSE. No reproduction, redistribution, commercial exploitation, or claim of
+ * authorship without prior written permission, except as otherwise permitted by applicable law.
+ */
 /**
  * Konfigurasi frontend.
  * API_URL = URL Web App Apps Script (berakhiran /exec) setelah deploy.
@@ -6,6 +11,6 @@
  */
 export const CONFIG = {
   API_URL: 'https://script.google.com/macros/s/AKfycby9wVHZTXrZDt91r8mXY8xgoN0u_ts11tSXoToEvsAkOdV9z5GpCFsnrzeeQfqwrss6pw/exec',
-  APP_NAME: 'Sistem Manajemen PKM 3A2',
+  APP_NAME: 'PKM-UNTARA',
   REQUEST_TIMEOUT_MS: 30000
 };

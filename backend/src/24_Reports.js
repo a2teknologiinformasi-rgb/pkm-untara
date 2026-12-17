@@ -31,14 +31,14 @@ var Reports = {
   allowed: function (ctx, jenis) {
     var t = REPORT_TYPES[jenis];
     if (!t) throw new AppError('BAD_REQUEST', 'Jenis laporan tidak dikenal.');
-    if (!Perm.isAdmin(ctx) && !Perm.has(ctx.perms, t.perm[0], t.perm[1])) throw new AppError('FORBIDDEN', 'Anda tidak memiliki akses ke laporan ini.');
+    if (!Perm.isSuper(ctx) && !Perm.has(ctx.perms, t.perm[0], t.perm[1])) throw new AppError('FORBIDDEN', 'Anda tidak memiliki akses ke laporan ini.');
     return t;
   },
 
   types: function (ctx) {
     return Object.keys(REPORT_TYPES).filter(function (k) {
       var t = REPORT_TYPES[k];
-      return Perm.isAdmin(ctx) || Perm.has(ctx.perms, t.perm[0], t.perm[1]);
+      return Perm.isSuper(ctx) || Perm.has(ctx.perms, t.perm[0], t.perm[1]);
     }).map(function (k) { return { jenis: k, label: REPORT_TYPES[k].label }; });
   },
 
@@ -184,14 +184,14 @@ var Reports = {
       case 'akhir':
         sections = [].concat(Reports.sIdentitas(), Reports.sKepanitiaan(), Reports.sTimeline(), Reports.sRundown(), Reports.sDokumen(),
           Reports.sPeserta().slice(0, 3), Reports.sKonsumsi(), Reports.sPerlengkapan(),
-          Perm.isAdmin(ctx) || Perm.has(ctx.perms, 'keuangan', ['K', 'L']) ? Reports.sKeuangan(ctx) : [section('Laporan keuangan', ['Bagian ini hanya dapat disusun oleh Ketua/Bendahara.'], null)],
+          Perm.has(ctx.perms, 'keuangan', ['K', 'L']) ? Reports.sKeuangan(ctx) : [section('Laporan keuangan', ['Bagian ini hanya dapat disusun oleh pemegang izin keuangan (Ketua/Bendahara).'], null)],
           Reports.sEvaluasi(ctx), Reports.sDokumentasi());
         break;
     }
     return {
-      jenis: jenis, title: t.label, subtitle: (s.judul_kegiatan || 'Kegiatan PKM 3A2') + ' · ' + (s.perguruan_tinggi || ''),
+      jenis: jenis, title: t.label, subtitle: (s.judul_kegiatan || 'Kegiatan PKM-UNTARA') + ' · ' + (s.perguruan_tinggi || ''),
       generatedAt: Util.nowIso(), generatedBy: ctx.member ? ctx.member.nama : '', sections: sections,
-      catatan: 'Disusun otomatis dari database Sistem Manajemen PKM 3A2. Angka wajib diperiksa sebelum laporan diserahkan.'
+      catatan: 'Disusun otomatis dari database PKM-UNTARA. Angka wajib diperiksa sebelum laporan diserahkan.'
     };
   },
 
@@ -280,8 +280,8 @@ var Reports = {
     var next = String(data.status || '');
     var flow = { Draf: ['Diperiksa'], Diperiksa: ['Disetujui', 'Draf'], Disetujui: ['Final', 'Draf'], Final: [] };
     if ((flow[r.status] || []).indexOf(next) === -1) throw new AppError('CONFLICT', 'Status ' + r.status + ' tidak bisa diubah menjadi ' + next + '.');
-    if (next === 'Diperiksa' && !Perm.isAdmin(ctx) && !Perm.has(ctx.perms, 'laporan', ['K'])) throw new AppError('FORBIDDEN', 'Pemeriksaan oleh Sekretariat/Admin.');
-    if ((next === 'Disetujui' || next === 'Final') && !Perm.isAdmin(ctx)) throw new AppError('FORBIDDEN', 'Persetujuan laporan oleh Ketua/Admin.');
+    if (next === 'Diperiksa' && !Perm.has(ctx.perms, 'laporan', ['K'])) throw new AppError('FORBIDDEN', 'Pemeriksaan oleh Sekretariat/Ketua (izin laporan).');
+    if ((next === 'Disetujui' || next === 'Final') && !Perm.isKetua(ctx)) throw new AppError('FORBIDDEN', 'Persetujuan laporan oleh Ketua.');
     var patch = { status: next };
     if (next === 'Diperiksa') patch.diperiksa_oleh = ctx.member ? ctx.member.nama : '';
     if (next === 'Disetujui') patch.disetujui_oleh = ctx.member ? ctx.member.nama : '';
