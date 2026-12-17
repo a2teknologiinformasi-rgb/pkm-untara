@@ -1,0 +1,206 @@
+/**
+ * public.js — Situs publik (tanpa login). Hanya konten yang disetujui; tanpa data pribadi peserta.
+ * Halaman: beranda, tim, informasi, materi & video, kuis, galeri, evaluasi, verifikasi sertifikat, laporan, kontak.
+ */
+import { api, apiUrl } from './api.js';
+import { esc, longDate, youtubeId, toast, dateTime, errorText } from './ui.js';
+import { registerSW } from './pwa.js';
+import { renderQuestionForm, readAnswers } from './views/edukasi.js';
+import { gamePage } from './game-player.js';
+import { matchGame, scrambleGame, truthGame } from './minigames.js';
+
+const el = (id) => document.getElementById(id);
+const PAGES = [
+  ['beranda', 'Beranda'], ['tim', 'Tim pelaksana'], ['informasi', 'Informasi kegiatan'], ['materi', 'Materi & video'],
+  ['game', 'Main game'], ['kuis', 'Kuis & permainan'], ['galeri', 'Dokumentasi'], ['evaluasi', 'Evaluasi'], ['sertifikat', 'Cek sertifikat'], ['laporan', 'Laporan'], ['kontak', 'Kontak']
+];
+let content = null;
+
+const thumb = (id) => `https://drive.google.com/thumbnail?id=${encodeURIComponent(id)}&sz=w1000`;
+const driveView = (id) => `https://drive.google.com/file/d/${encodeURIComponent(id)}/view`;
+
+async function load() {
+  if (content) return content;
+  if (!apiUrl()) throw new Error('Situs sedang disiapkan.');
+  content = await api('public.content', {}, { token: null });
+  return content;
+}
+
+function nav(active) {
+  el('p-nav').innerHTML = PAGES.map(([id, l]) => `<a href="#/${id}" class="${id === active ? 'active' : ''}">${esc(l)}</a>`).join('');
+  const a = el('p-nav').querySelector('.active');
+  if (a) a.scrollIntoView({ block: 'nearest', inline: 'center' });
+}
+
+function hero(s) {
+  const facts = [s.tanggal_kegiatan ? longDate(s.tanggal_kegiatan) : 'Tanggal belum ditetapkan', s.mitra, s.lokasi_mitra].filter(Boolean);
+  return `<section class="hero"><div class="inner">
+    <p class="small muted mb-0">${esc([s.program_studi, s.kelas ? 'Kelas ' + s.kelas : '', s.perguruan_tinggi].filter(Boolean).join(' · '))}</p>
+    <h1>${esc(s.judul_kegiatan || 'Judul kegiatan belum ditetapkan')}</h1>
+    ${s.tema_kegiatan ? `<p class="tema">Tema: ${esc(s.tema_kegiatan)}</p>` : ''}
+    <div class="facts">${facts.map((f) => `<span class="badge info">${esc(f)}</span>`).join('')}</div></div></section>`;
+}
+
+const section = (title, html) => `<section class="pub-section"><div class="inner"><h2>${esc(title)}</h2>${html}</div></section>`;
+
+const VIEWS = {
+  beranda(c) {
+    const s = c.settings;
+    const info = [['Mata kuliah', s.mata_kuliah], ['Dosen pengampu', s.dosen_pengampu], ['Program studi', s.program_studi], ['Kelas', s.kelas], ['Mitra', s.mitra], ['Lokasi', s.lokasi_mitra]].filter((r) => r[1]);
+    return hero(s) + section('Tentang kegiatan', `<p class="${s.tujuan_kegiatan ? '' : 'muted'}">${esc(s.tujuan_kegiatan || 'Tujuan kegiatan akan diumumkan.')}</p>
+      <dl class="kv mt-16">${info.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
+      <div class="btn-row mt-16"><a class="btn" href="#/game">Main game</a>${c.evaluasiDibuka ? '<a class="btn" href="#/evaluasi">Isi evaluasi</a>' : ''}<a class="btn secondary" href="#/materi">Lihat materi</a><a class="btn secondary" href="#/sertifikat">Cek sertifikat</a></div>`);
+  },
+  tim(c) {
+    return section('Tim pelaksana', c.struktur.length ? `<div class="org">${c.struktur.map((d) => `<div class="org-card"><h3>${esc(d.nama)}</h3>
+      ${d.koordinator ? `<div class="small muted">Koordinator: ${esc(d.koordinator)}</div>` : ''}
+      ${d.anggota.map((m) => `<div class="small">${esc(m.nama)}${m.jabatan ? ' · ' + esc(m.jabatan) : ''}</div>`).join('')}</div>`).join('')}</div>` : '<p class="muted">Struktur panitia akan diumumkan.</p>');
+  },
+  informasi(c) {
+    return section('Informasi kegiatan', `${c.rundown.length ? `<h3>Susunan acara</h3><div class="table-wrap"><table class="data"><thead><tr><th>Waktu</th><th>Agenda</th><th>Lokasi</th></tr></thead><tbody>
+      ${c.rundown.map((r) => `<tr><td>${esc(r.mulai)}–${esc(r.selesai)}</td><td>${esc(r.agenda)}</td><td>${esc(r.lokasi || '')}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">Susunan acara akan diumumkan.</p>'}
+      ${c.agenda.length ? `<h3 class="mt-16">Agenda</h3><ul class="list">${c.agenda.map((a) => `<li class="list-item"><div class="title">${esc(a.judul)}</div><div class="meta">${esc(dateTime(a.mulai))}${a.lokasi ? ' · ' + esc(a.lokasi) : ''}</div>${a.deskripsi ? `<div class="small">${esc(a.deskripsi)}</div>` : ''}</li>`).join('')}</ul>` : ''}`);
+  },
+  materi(c) {
+    return section('Materi & video edukasi', c.materi.length ? c.materi.map((m) => `<article class="card"><h3>${esc(m.judul)}</h3>${m.kategori ? `<span class="badge info">${esc(m.kategori)}</span>` : ''}
+      ${m.tujuan ? `<p class="small mt-8"><strong>Tujuan:</strong> ${esc(m.tujuan)}</p>` : ''}
+      ${m.isi ? `<div class="small">${esc(m.isi).replace(/\n/g, '<br>')}</div>` : ''}
+      ${youtubeId(m.youtube_url) ? `<div class="video mt-8"><iframe src="https://www.youtube-nocookie.com/embed/${esc(youtubeId(m.youtube_url))}" title="${esc(m.judul)}" loading="lazy" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>` : ''}
+      ${m.file_id ? `<p class="mt-8 mb-0"><a class="btn secondary small" href="${driveView(m.file_id)}" target="_blank" rel="noopener">Buka berkas materi</a></p>` : ''}
+      ${m.referensi ? `<p class="small muted mt-8 mb-0">Referensi: ${esc(m.referensi)}</p>` : ''}</article>`).join('') : '<p class="muted">Materi akan dipublikasikan setelah disetujui.</p>');
+  },
+  kuis(c) {
+    return section('Kuis & permainan latihan', c.kuis.length ? `<p class="small muted">Latihan mandiri tanpa akun. Nilai dan rekor hanya tersimpan di HP Anda. Untuk game bersama dengan papan peringkat, buka <a href="#/game">Main game</a>.</p>
+      <div class="field"><label for="kb">Bank soal</label><select id="kb">${c.kuis.map((b) => `<option value="${esc(b.bank)}">${esc(b.bank)} (${b.jumlah} soal)</option>`).join('')}</select></div>
+      <div class="mg-modes">${[['kuis', 'Kuis', 'Pilihan ganda + pembahasan'], ['pasang', 'Pasangkan', 'Cocokkan soal dan jawaban'], ['susun', 'Susun kata', 'Susun huruf acak'], ['bs', 'Benar/Salah kilat', '60 detik, sebanyak-banyaknya']]
+        .map(([id, t, d]) => `<button class="mg-mode" data-mode="${id}"><strong>${t}</strong><span>${d}</span></button>`).join('')}</div><div id="quiz" class="mt-16"></div>` : '<p class="muted">Kuis belum tersedia.</p>');
+  },
+  game() {
+    return section('Main game', '<div id="gm"><div class="skeleton"></div></div>');
+  },
+  galeri(c) {
+    return section('Dokumentasi', c.galeri.length ? `<div class="gallery">${c.galeri.map((g) => g.file_id
+      ? `<a href="${driveView(g.file_id)}" target="_blank" rel="noopener"><img src="${thumb(g.file_id)}" alt="${esc(g.keterangan || g.kategori)}" loading="lazy" referrerpolicy="no-referrer"></a>`
+      : `<div class="video"><iframe src="https://www.youtube-nocookie.com/embed/${esc(youtubeId(g.youtube_url))}" title="${esc(g.keterangan || 'Video')}" loading="lazy" allowfullscreen></iframe></div>`).join('')}</div>`
+      : '<p class="muted">Dokumentasi akan dipublikasikan setelah kegiatan dan setelah izin publikasi diperiksa.</p>');
+  },
+  evaluasi() { return section('Evaluasi kegiatan', '<div id="ev"><div class="skeleton"></div></div>'); },
+  sertifikat() {
+    return section('Cek keaslian sertifikat', `<p class="small muted">Pindai QR pada sertifikat, atau masukkan nomor sertifikat dan kode verifikasi.</p>
+      <form id="vf" class="card"><div class="field"><label for="vno">Nomor sertifikat</label><input id="vno" required placeholder="001/SERT-PESERTA/PKM-3A2/UTR/…"></div>
+      <div class="field"><label for="vk">Kode verifikasi</label><input id="vk" required maxlength="8" autocapitalize="characters" placeholder="8 karakter"></div>
+      <button class="btn block" type="submit">Periksa</button></form><div id="vr"></div>`);
+  },
+  laporan(c) {
+    return section('Laporan', c.laporan.length ? `<ul class="list">${c.laporan.map((l) => `<li class="list-item"><div class="title">${esc(l.nama)}</div><div class="meta">${esc(l.kategori)}${l.tanggal ? ' · ' + esc(l.tanggal) : ''}</div>
+      <a class="btn secondary small mt-8" href="${driveView(l.file_id)}" target="_blank" rel="noopener">Buka</a></li>`).join('')}</ul>` : '<p class="muted">Laporan akan dipublikasikan setelah disetujui.</p>');
+  },
+  kontak(c) {
+    const s = c.settings;
+    return section('Kontak', `<dl class="kv"><dt>Penyelenggara</dt><dd>${esc(s.penyelenggara || s.nama_sistem || '')}</dd><dt>Perguruan tinggi</dt><dd>${esc(s.perguruan_tinggi || '')}</dd>
+      <dt>Mitra</dt><dd>${esc(s.mitra || '')}</dd><dt>Lokasi</dt><dd>${esc(s.lokasi_mitra || '')}</dd>${s.kontak_publik ? `<dt>Kontak</dt><dd>${esc(s.kontak_publik)}</dd>` : ''}</dl>
+      <p class="mt-16"><a class="btn secondary" href="app/">Masuk panitia</a></p>`);
+  }
+};
+
+async function startMini(mode) {
+  const bank = el('kb').value;
+  const box = el('quiz');
+  document.querySelectorAll('.mg-mode').forEach((b) => b.classList.toggle('on', b.dataset.mode === mode));
+  box.onclick = null;
+  box.innerHTML = '<div class="skeleton"></div>';
+  let qs;
+  try { qs = await api('quiz.practice', { bank }, { token: null }); } catch (e) { box.innerHTML = `<div class="alert err">${esc(errorText(e))}</div>`; return; }
+  if (mode === 'pasang') return matchGame(box, qs, bank);
+  if (mode === 'susun') return scrambleGame(box, qs, bank);
+  if (mode === 'bs') return truthGame(box, qs, bank);
+  return quiz(box, qs, bank);
+}
+
+async function quiz(box, qs, bank) {
+  let i = 0, score = 0, total = 0;
+  const show = () => {
+    if (i >= qs.length) { box.innerHTML = `<div class="card center"><div class="ring">${score}/${total}</div><p>Poin latihan Anda.</p><button class="btn" data-again>Ulangi</button></div>`; return; }
+    const q = qs[i];
+    box.innerHTML = `<div class="card"><p class="small muted">Soal ${i + 1} dari ${qs.length}</p><h3>${esc(q.pertanyaan)}</h3>
+      ${q.opsi.map((o, k) => `<button class="quiz-opt" data-k="${k + 1}">${esc(o)}</button>`).join('')}<div id="qx"></div></div>`;
+  };
+  box.onclick = (e) => {
+    const b = e.target.closest('[data-k]');
+    const nx = e.target.closest('[data-next]');
+    if (nx) { i++; show(); return; }
+    if (e.target.closest('[data-again]')) { i = 0; score = 0; total = 0; show(); return; }
+    if (!b || box.querySelector('.correct')) return;
+    const q = qs[i];
+    total += q.poin;
+    const right = Number(b.dataset.k) === q.kunci;
+    if (right) score += q.poin;
+    box.querySelectorAll('[data-k]').forEach((x) => { if (Number(x.dataset.k) === q.kunci) x.classList.add('correct'); });
+    if (!right) b.classList.add('wrong');
+    el('qx').innerHTML = `<div class="alert ${right ? 'ok' : 'err'} mt-8">${right ? 'Benar!' : 'Belum tepat.'}${q.pembahasan ? ' ' + esc(q.pembahasan) : ''}</div><button class="btn" data-next>Lanjut</button>`;
+  };
+  show();
+}
+
+async function evaluasi() {
+  const box = el('ev');
+  const f = await api('evaluation.public', {}, { token: null });
+  if (!f.open) { box.innerHTML = '<p class="muted">Formulir evaluasi belum dibuka. Silakan kembali saat kegiatan berlangsung.</p>'; return; }
+  if (localStorage.getItem('pkm.evDone.' + f.id)) { box.innerHTML = '<div class="alert ok">Terima kasih, evaluasi dari perangkat ini sudah tersimpan.</div>'; return; }
+  box.innerHTML = `<form id="evf" class="card"><h3>${esc(f.judul)}</h3>${f.anonim ? '<p class="small muted">Jawaban anonim. Nama boleh dikosongkan.</p>' : ''}
+    ${renderQuestionForm(f.pertanyaan)}<div class="field"><label for="ev-n">Nama ${f.anonim ? '(opsional)' : '*'}</label><input id="ev-n" ${f.anonim ? '' : 'required'}></div>
+    <button class="btn block" type="submit">Kirim evaluasi</button></form>`;
+  el('evf').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = e.submitter; btn.disabled = true;
+    try {
+      const r = await api('evaluation.submit', { form_id: f.id, jawaban: readAnswers(e.target, f.pertanyaan), nama: el('ev-n').value }, { token: null });
+      localStorage.setItem('pkm.evDone.' + f.id, '1');
+      box.innerHTML = `<div class="alert ok">${esc(r.message)}</div>`;
+    } catch (err) {
+      if (err.code === 'CONFLICT') { localStorage.setItem('pkm.evDone.' + f.id, '1'); box.innerHTML = `<div class="alert ok">${esc(err.message)}</div>`; }
+      else { toast(errorText(err), 'err'); btn.disabled = false; }
+    }
+  });
+}
+
+async function verify(no, k) {
+  const out = el('vr');
+  out.innerHTML = '<div class="skeleton"></div>';
+  try {
+    const r = await api('certificates.verify', { no, k }, { token: null });
+    out.innerHTML = r.nama ? `<div class="card ${r.valid ? 'cert-ok' : 'cert-bad'}"><h3>${r.valid ? 'Sertifikat SAH' : 'Sertifikat TIDAK berlaku'}</h3><p>${esc(r.message)}</p>
+      <dl class="kv"><dt>Nama</dt><dd>${esc(r.nama)}</dd><dt>Sebagai</dt><dd>${esc(r.jenis)}</dd><dt>Nomor</dt><dd class="mono">${esc(r.nomor)}</dd>
+      <dt>Kegiatan</dt><dd>${esc(r.judul || '-')}</dd>${r.tanggal ? `<dt>Tanggal</dt><dd>${esc(longDate(r.tanggal))}</dd>` : ''}${r.penyelenggara ? `<dt>Penyelenggara</dt><dd>${esc(r.penyelenggara)}</dd>` : ''}</dl></div>`
+      : `<div class="alert err">${esc(r.message)}</div>`;
+  } catch (e) { out.innerHTML = `<div class="alert err">${esc(errorText(e))}</div>`; }
+}
+
+async function route() {
+  const [path, query] = location.hash.replace(/^#\/?/, '').split('?');
+  const page = PAGES.some(([id]) => id === path) ? path : 'beranda';
+  nav(page);
+  const main = el('p-main');
+  try {
+    const c = await load();
+    document.title = `${c.settings.judul_kegiatan || 'PKM 3A2'} · ${c.settings.perguruan_tinggi || 'Universitas Tangerang Raya'}`;
+    el('p-nama').textContent = c.settings.nama_sistem || 'PKM 3A2';
+    el('p-footer').textContent = `${c.settings.nama_sistem || 'Sistem Manajemen PKM 3A2'} · ${c.settings.perguruan_tinggi || ''}`;
+    main.innerHTML = VIEWS[page](c);
+    window.scrollTo(0, 0);
+    if (page === 'evaluasi') evaluasi().catch((e) => { el('ev').innerHTML = `<div class="alert err">${esc(errorText(e))}</div>`; });
+    main.onclick = page === 'kuis' ? (e) => { const b = e.target.closest('[data-mode]'); if (b) startMini(b.dataset.mode); } : null;
+    if (page === 'game') gamePage(el('gm'), query).catch((e) => { el('gm').innerHTML = `<div class="alert err">${esc(errorText(e))}</div>`; });
+    if (page === 'sertifikat') {
+      const p = new URLSearchParams(query || '');
+      el('vf').addEventListener('submit', (e) => { e.preventDefault(); verify(el('vno').value.trim(), el('vk').value.trim()); });
+      if (p.get('no') && p.get('k')) { el('vno').value = p.get('no'); el('vk').value = p.get('k'); verify(p.get('no'), p.get('k')); }
+    }
+  } catch (e) {
+    main.innerHTML = section('Sistem Manajemen PKM 3A2', `<div class="alert warn">${esc(e.message || 'Informasi belum bisa dimuat. Coba lagi nanti.')}</div>`);
+  }
+}
+
+window.addEventListener('hashchange', route);
+registerSW('./sw.js');
+route();

@@ -1,0 +1,284 @@
+/**
+ * 03_Db.js — Lapisan akses Google Sheets.
+ *
+ * Prinsip:
+ *  - Identitas baris = kolom `id` (UUID), bukan nomor baris.
+ *  - Baca sekali per sheet per eksekusi (cache memori), tulis dengan setValues (batch).
+ *  - Semua sel diformat teks ('@') agar tanggal/nomor HP tidak diubah otomatis oleh Sheets;
+ *    konversi tipe dilakukan di sini berdasarkan skema.
+ *  - Penulisan dilakukan di dalam LockService (diatur oleh Router untuk aksi tulis).
+ */
+
+var Db = (function () {
+  var _ss = null;
+  var _tableCache = {}; // sheetName -> {headers, rows(objects), rowIndexById}
+
+  function ss() {
+    if (_ss) return _ss;
+    var id = Util.getProp(PROP.SPREADSHEET_ID);
+    if (!id) throw new AppError('NOT_CONFIGURED', 'Database belum disiapkan. Jalankan fungsi setup() di editor Apps Script.');
+    _ss = SpreadsheetApp.openById(id);
+    return _ss;
+  }
+
+  function sheet(name) {
+    var sh = ss().getSheetByName(name);
+    if (!sh) throw new AppError('NOT_CONFIGURED', 'Sheet "' + name + '" belum ada. Jalankan setup() ulang.');
+    return sh;
+  }
+
+  function schemaOf(name) {
+    var s = getSchema()[name];
+    if (!s) throw new AppError('INTERNAL', 'Skema tidak dikenal: ' + name);
+    return s;
+  }
+
+  function typeMap(name) {
+    var map = {};
+    schemaOf(name).columns.forEach(function (c) { map[c.name] = c.type; });
+    return map;
+  }
+
+  function decode(value, type) {
+    if (value === '' || value === null || value === undefined) {
+      if (type === 'bool') return false;
+      if (type === 'number') return null;
+      if (type === 'json') return null;
+      return '';
+    }
+    var s = String(value);
+    if (s.charAt(0) === "'") s = s.substring(1);
+    switch (type) {
+      case 'number': var n = Number(s); return isNaN(n) ? null : n;
+      case 'bool': return s === 'TRUE' || s === 'true' || s === '1';
+      case 'json': try { return JSON.parse(s); } catch (e) { return null; }
+      default: return s;
+    }
+  }
+
+  function encode(value, type) {
+    if (value === null || value === undefined) return '';
+    switch (type) {
+      case 'number': return value === '' ? '' : String(Number(value));
+      case 'bool': return value ? 'TRUE' : 'FALSE';
+      case 'json': return JSON.stringify(value);
+      default: return Util.sanitizeCell(String(value));
+    }
+  }
+
+  /** Muat seluruh isi sheet sekali per eksekusi. */
+  function load(name) {
+    if (_tableCache[name]) return _tableCache[name];
+    var sh = sheet(name);
+    var lastRow = sh.getLastRow();
+    var lastCol = sh.getLastColumn();
+    var headers = lastCol > 0 ? sh.getRange(1, 1, 1, lastCol).getValues()[0].map(String) : [];
+    var types = typeMap(name);
+    var rows = [];
+    var rowIndexById = {};
+    if (lastRow > 1 && lastCol > 0) {
+      var values = sh.getRange(2, 1, lastRow - 1, lastCol).getValues();
+      for (var r = 0; r < values.length; r++) {
+        var obj = {};
+        for (var c = 0; c < headers.length; c++) {
+          obj[headers[c]] = decode(values[r][c], types[headers[c]] || 'string');
+        }
+        obj.__row = r + 2;
+        rows.push(obj);
+        if (obj.id) rowIndexById[obj.id] = rows.length - 1;
+      }
+    }
+    _tableCache[name] = { headers: headers, rows: rows, rowIndexById: rowIndexById };
+    return _tableCache[name];
+  }
+
+  function clean(obj) {
+    var out = {};
+    Object.keys(obj).forEach(function (k) { if (k !== '__row') out[k] = obj[k]; });
+    return out;
+  }
+
+  function toRow(name, headers, obj) {
+    var types = typeMap(name);
+    return headers.map(function (h) { return encode(obj[h], types[h] || 'string'); });
+  }
+
+  return {
+    /** Lupakan cache (dipakai setelah setup atau di uji). */
+    reset: function () { _ss = null; _tableCache = {}; },
+
+    spreadsheet: ss,
+    sheet: sheet,
+
+    /** Semua baris aktif (deleted_at kosong) kecuali includeDeleted. */
+    all: function (name, opts) {
+      var t = load(name);
+      var includeDeleted = opts && opts.includeDeleted;
+      return t.rows.filter(function (r) { return includeDeleted || !r.deleted_at; }).map(clean);
+    },
+
+    where: function (name, predicate, opts) {
+      return this.all(name, opts).filter(predicate);
+    },
+
+    first: function (name, predicate, opts) {
+      var rows = this.where(name, predicate, opts);
+      return rows.length ? rows[0] : null;
+    },
+
+    byId: function (name, id, opts) {
+      if (!id) return null;
+      var t = load(name);
+      var idx = t.rowIndexById[id];
+      if (idx === undefined) return null;
+      var r = t.rows[idx];
+      if (r.deleted_at && !(opts && opts.includeDeleted)) return null;
+      return clean(r);
+    },
+
+    /**
+     * Sisipkan satu atau banyak baris sekaligus (satu panggilan setValues).
+     * Mengisi id, created_at, created_by bila kolom tersedia.
+     */
+    insertMany: function (name, objs, actorId) {
+      if (!objs.length) return [];
+      var t = load(name);
+      var sh = sheet(name);
+      var now = Util.nowIso();
+      var hasCol = function (c) { return t.headers.indexOf(c) !== -1; };
+      var prepared = objs.map(function (o) {
+        var row = {};
+        Object.keys(o).forEach(function (k) { row[k] = o[k]; });
+        if (!row.id) row.id = Util.uuid();
+        if (hasCol('created_at') && !row.created_at) row.created_at = now;
+        if (hasCol('created_by') && !row.created_by) row.created_by = actorId || '';
+        if (hasCol('kegiatan_id') && !row.kegiatan_id && name !== 'Counters') row.kegiatan_id = Db.activeEventId();
+        return row;
+      });
+      var start = sh.getLastRow() + 1;
+      var matrix = prepared.map(function (o) { return toRow(name, t.headers, o); });
+      sh.getRange(start, 1, matrix.length, t.headers.length).setValues(matrix);
+      prepared.forEach(function (o, i) {
+        var stored = {};
+        t.headers.forEach(function (h) { stored[h] = decode(matrix[i][t.headers.indexOf(h)], typeMap(name)[h] || 'string'); });
+        stored.__row = start + i;
+        t.rows.push(stored);
+        t.rowIndexById[stored.id] = t.rows.length - 1;
+      });
+      return prepared.map(function (o) { return Db.byId(name, o.id, { includeDeleted: true }); });
+    },
+
+    insert: function (name, obj, actorId) {
+      return this.insertMany(name, [obj], actorId)[0];
+    },
+
+    /** Ubah baris berdasarkan id. Menulis satu baris penuh (satu setValues). */
+    update: function (name, id, patch, actorId) {
+      var t = load(name);
+      var idx = t.rowIndexById[id];
+      if (idx === undefined) throw new AppError('NOT_FOUND', 'Data tidak ditemukan.');
+      var current = t.rows[idx];
+      var merged = {};
+      Object.keys(current).forEach(function (k) { merged[k] = current[k]; });
+      Object.keys(patch).forEach(function (k) { if (k !== 'id' && k !== '__row') merged[k] = patch[k]; });
+      if (t.headers.indexOf('updated_at') !== -1) merged.updated_at = Util.nowIso();
+      if (t.headers.indexOf('updated_by') !== -1 && actorId) merged.updated_by = actorId;
+      var row = toRow(name, t.headers, merged);
+      sheet(name).getRange(current.__row, 1, 1, t.headers.length).setValues([row]);
+      var stored = { __row: current.__row };
+      t.headers.forEach(function (h, i) { stored[h] = decode(row[i], typeMap(name)[h] || 'string'); });
+      t.rows[idx] = stored;
+      return clean(stored);
+    },
+
+    softDelete: function (name, id, actorId) {
+      return this.update(name, id, { deleted_at: Util.nowIso() }, actorId);
+    },
+
+    /**
+     * Nomor berurutan tanpa ganda. WAJIB dipanggil di dalam lock (aksi tulis).
+     * @return {number} nomor berikutnya
+     */
+    nextCounter: function (jenis, kategori, tahun) {
+      var key = function (r) { return r.jenis === jenis && r.kategori === (kategori || '') && String(r.tahun) === String(tahun || ''); };
+      var row = this.first('Counters', key);
+      if (!row) {
+        this.insert('Counters', { jenis: jenis, kategori: kategori || '', tahun: tahun || '', nomor_terakhir: 1, updated_at: Util.nowIso(), kegiatan_id: '' });
+        return 1;
+      }
+      var next = (row.nomor_terakhir || 0) + 1;
+      this.update('Counters', row.id, { nomor_terakhir: next, updated_at: Util.nowIso() });
+      return next;
+    },
+
+    /** ID kegiatan aktif (Settings.active_event_id). */
+    activeEventId: function () {
+      var s = this.first('Settings', function (r) { return r.key === 'active_event_id'; });
+      return s ? s.value : '';
+    },
+
+    /**
+     * Buat/lengkapi semua sheet sesuai skema. Aman dijalankan berulang:
+     *  - sheet yang belum ada dibuat;
+     *  - header kosong diisi;
+     *  - kolom yang kurang ditambahkan di akhir;
+     *  - tidak ada kolom/data yang dihapus atau digandakan.
+     */
+    initSchema: function () {
+      var book = ss();
+      var schema = getSchema();
+      var report = { created: [], columnsAdded: {}, unchanged: [], extraColumns: {} };
+      Object.keys(schema).forEach(function (name) {
+        var cols = schema[name].columns.map(function (c) { return c.name; });
+        var sh = book.getSheetByName(name);
+        if (!sh) {
+          sh = book.insertSheet(name);
+          report.created.push(name);
+        }
+        var lastCol = sh.getLastColumn();
+        var existing = lastCol > 0 ? sh.getRange(1, 1, 1, lastCol).getValues()[0].map(String).filter(function (h) { return h !== ''; }) : [];
+        if (existing.length === 0) {
+          sh.getRange(1, 1, 1, cols.length).setValues([cols]);
+        } else {
+          var missing = cols.filter(function (c) { return existing.indexOf(c) === -1; });
+          var extra = existing.filter(function (c) { return cols.indexOf(c) === -1; });
+          if (missing.length) {
+            sh.getRange(1, existing.length + 1, 1, missing.length).setValues([missing]);
+            report.columnsAdded[name] = missing;
+          } else if (report.created.indexOf(name) === -1) {
+            report.unchanged.push(name);
+          }
+          if (extra.length) report.extraColumns[name] = extra;
+        }
+        var totalCols = Math.max(cols.length, sh.getLastColumn());
+        sh.getRange(1, 1, sh.getMaxRows(), totalCols).setNumberFormat('@');
+        sh.getRange(1, 1, 1, totalCols).setFontWeight('bold');
+        sh.setFrozenRows(1);
+      });
+      // Hapus sheet bawaan kosong ("Sheet1"/"Lembar1") jika ada.
+      book.getSheets().forEach(function (sh) {
+        var n = sh.getName();
+        if ((n === 'Sheet1' || n === 'Lembar1' || n === 'Lembar 1') && sh.getLastRow() === 0 && book.getSheets().length > 1) {
+          book.deleteSheet(sh);
+        }
+      });
+      _tableCache = {};
+      return report;
+    }
+  };
+})();
+
+/** Jalankan fungsi di dalam script lock agar penulisan tidak bentrok. */
+function withLock(fn) {
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(LIMITS.LOCK_WAIT_MS)) {
+    throw new AppError('RATE_LIMITED', 'Server sedang sibuk. Coba lagi beberapa detik lagi.');
+  }
+  try {
+    Db.reset(); // baca ulang data terbaru setelah mendapat kunci
+    return fn();
+  } finally {
+    SpreadsheetApp.flush();
+    lock.releaseLock();
+  }
+}

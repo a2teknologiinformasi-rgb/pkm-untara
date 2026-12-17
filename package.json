@@ -1,0 +1,14 @@
+{
+  "name": "pkm3a2",
+  "version": "1.1.0",
+  "private": true,
+  "description": "Sistem Manajemen PKM 3A2 - Universitas Tangerang Raya",
+  "scripts": {
+    "test": "node tests/backend.test.js && node tests/modules.test.js && node tests/game.test.js",
+    "test:e2e": "node tests/e2e.test.js",
+    "build": "node scripts/build-gs.js && node scripts/gen-schema-doc.js",
+    "dev": "node tests/server.js",
+    "vendor": "node scripts/build-vendor.js"
+  },
+  "engines": { "node": ">=18" }
+}
