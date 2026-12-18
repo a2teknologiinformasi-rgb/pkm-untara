@@ -82,7 +82,7 @@ async function akunPanitia(main, ctx) {
       if (fs === 'nonaktif' && u.status !== 'nonaktif') return false;
       if (fs === 'wajib' && !u.must_change_pw) return false;
       if (fd && u.division_id !== fd) return false;
-      if (q && !`${u.nama} ${u.phone} ${phoneDisplay(u.phone)} ${u.nomor_akun} ${u.jabatan}`.toLowerCase().includes(q)) return false;
+      if (q && !`${u.nama} ${u.phone} ${phoneDisplay(u.phone)} ${u.nomor_akun} ${u.jabatan} ${u.nim}`.toLowerCase().includes(q)) return false;
       return true;
     });
     $('#count').textContent = `${rows.length} dari ${users.length} akun`;
@@ -90,6 +90,7 @@ async function akunPanitia(main, ctx) {
       <li class="list-item">
         <div class="row"><div><div class="title">${esc(u.nama)}</div>
           <div class="meta">${esc(u.nomor_akun)} · ${esc(phoneDisplay(u.phone))}</div>
+          <div class="meta">NIM: <strong>${esc(u.nim || 'belum diisi')}</strong></div>
           <div class="meta">Jabatan: <strong>${esc(jabatanLabel(u.jabatan) || 'belum diisi')}</strong> · ${esc(u.divisi || 'Tanpa divisi')}</div></div></div>
         <div class="badges"><span class="small muted">Role sistem:</span>
           ${u.roles.filter((r) => !r.sementara).map((r) => `<span class="badge ${r.kode === 'admin' ? 'warn' : 'info'}">${esc(roleLabel(r))}</span>`).join('') || '<span class="badge err">Belum ada</span>'}
@@ -161,7 +162,7 @@ async function akunPanitia(main, ctx) {
       <form id="uf">
         <div class="field"><label for="u-nama">Nama lengkap</label><input id="u-nama" maxlength="120" required value="${esc(u ? u.nama : '')}"></div>
         <div class="field"><label for="u-phone">Nomor WhatsApp (untuk login)</label><input id="u-phone" type="tel" inputmode="tel" required placeholder="08xxxxxxxxxx" value="${esc(u ? phoneDisplay(u.phone) : '')}"></div>
-        <div class="field"><label for="u-nim">NIM (opsional)</label><input id="u-nim" maxlength="30" value="${esc(u ? u.nim : '')}"></div>
+        <div class="field"><label for="u-nim">NIM</label><input id="u-nim" maxlength="30" required autocomplete="off" inputmode="text" value="${esc(u ? u.nim : '')}"><div class="hint">Wajib. Tercetak di sertifikat panitia. Hanya huruf, angka, titik, garis (5-30 karakter).</div></div>
         <div class="field"><label for="u-div">Divisi</label><select id="u-div"><option value="">Tanpa divisi</option>
           ${divs.map((x) => `<option value="${esc(x.id)}" ${u && u.division_id === x.id ? 'selected' : ''}>${esc(x.nama)}</option>`).join('')}</select></div>
         <div class="field"><label for="u-jab">Jabatan kepanitiaan</label><input id="u-jab" list="u-jab-list" maxlength="80" placeholder="Contoh: Ketua, Sekretaris, Koordinator Divisi" value="${esc(u ? u.jabatan : '')}">

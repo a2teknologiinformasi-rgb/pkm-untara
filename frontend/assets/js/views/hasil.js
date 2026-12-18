@@ -36,7 +36,8 @@ async function certTab(box, ctx, jenis, manage) {
   if (!design.ttd1_nama) missing.push('nama penanda tangan 1');
   const kelas = [...new Set(list.map((c) => c.kelas).filter(Boolean))].sort();
   box.innerHTML = `
-    ${missing.length ? `<div class="alert warn">Lengkapi di Pengaturan sebelum mencetak: ${esc(missing.join(', '))}.</div>` : ''}
+    ${missing.length ? `<div class="alert warn">Lengkapi sebelum mencetak: ${esc(missing.join(', '))}.</div>` : ''}
+    ${pv && pv.tanpaNim && pv.tanpaNim.length ? `<div class="alert warn">${pv.tanpaNim.length} panitia belum memiliki NIM, sehingga NIM tidak tercetak di sertifikatnya: ${esc(pv.tanpaNim.slice(0, 8).join(', '))}${pv.tanpaNim.length > 8 ? ', dan lainnya' : ''}. Lengkapi di menu Pengguna (Ubah) sebelum mencetak.</div>` : ''}
     ${pv ? `<section class="card"><h2>Penerbitan</h2>
       <p>${pv.memenuhi} memenuhi kriteria · ${pv.sudahTerbit} sudah terbit · <strong>${pv.belumTerbit} belum terbit</strong></p>
       ${jenis === 'peserta' ? '<p class="small muted">Periksa ejaan nama di menu Peserta (idealnya bersama wali kelas) sebelum menerbitkan.</p>' : '<p class="small muted">Kriteria panitia: minimal kehadiran rapat sesuai Pengaturan (0 = semua panitia aktif).</p>'}
@@ -53,7 +54,7 @@ async function certTab(box, ctx, jenis, manage) {
     const q = normalizeName($('#q', box).value);
     const rows = list.filter((c) => !q || normalizeName(c.nama).includes(q) || c.nomor.toLowerCase().includes(q));
     $('#list', box).innerHTML = rows.slice(0, 300).map((c) => `<li class="list-item" data-id="${esc(c.id)}"><div class="row"><span class="title">${esc(c.nama)}</span>${badge(c.status)}</div>
-      <div class="meta mono">${esc(c.nomor)} · kode ${esc(c.kode)}</div><div class="meta">${esc([c.kelas, c.jurusan, c.divisi, c.jabatan].filter(Boolean).join(' · '))}${c.alasan_cabut ? ' · dicabut: ' + esc(c.alasan_cabut) : ''}</div>
+      <div class="meta mono">${esc(c.nomor)} · kode ${esc(c.kode)}</div><div class="meta">${esc([c.nim ? 'NIM ' + c.nim : '', c.kelas, c.jurusan, c.divisi, c.jabatan].filter(Boolean).join(' · '))}${c.alasan_cabut ? ' · dicabut: ' + esc(c.alasan_cabut) : ''}</div>
       <div class="actions">${c.status === 'Terbit' ? '<button class="btn secondary small" data-pdf>PDF</button>' : ''}${manage && c.status === 'Terbit' ? '<button class="btn ghost small" data-rev>Cabut</button>' : ''}</div></li>`).join('') || '<li class="empty">Belum ada sertifikat.</li>';
   };
   $('#q', box).addEventListener('input', debounce(render, 150));
@@ -97,13 +98,38 @@ async function certTab(box, ctx, jenis, manage) {
 }
 
 function designDialog(design, done) {
-  const d = openDialog(`<h2>Logo & tanda tangan</h2><p class="small muted">Gunakan PNG berlatar transparan atau JPG. Nama dan jabatan penanda tangan diisi di Pengaturan.</p>
-    ${[['sertifikat_logo_file_id', 'Logo (kosongkan = logo PKM-UNTARA)', design.logo_file_id], ['sertifikat_ttd1_file_id', 'Tanda tangan 1 (' + (design.ttd1_nama || 'belum diisi') + ')', design.ttd1_file_id], ['sertifikat_ttd2_file_id', 'Tanda tangan 2 (opsional)', design.ttd2_file_id]]
-      .map(([k, l, v]) => `<div class="field"><label>${esc(l)}</label><div class="file-field"><span class="small muted">${v ? 'Sudah ada' : 'Belum ada'}</span>${v ? `<button class="btn secondary small" data-view="${esc(v)}">Lihat</button>` : ''}
-        <label class="btn secondary small">Unggah<input type="file" class="sr-only" accept="image/png,image/jpeg" data-key="${k}"></label></div></div>`).join('')}
-    <p class="small muted">Pastikan pemilik tanda tangan sudah memberi izin pemakaian.</p>
-    <div class="dialog-actions"><button class="btn" data-close>Selesai</button></div>`, { onClose: done });
+  const fileRow = (key, label, v) => `<div class="field"><label>${esc(label)}</label><div class="file-field"><span class="small muted">${v ? 'Sudah ada' : 'Belum ada'}</span>${v ? `<button type="button" class="btn secondary small" data-view="${esc(v)}">Lihat</button>` : ''}
+        <label class="btn secondary small">Unggah<input type="file" class="sr-only" accept="image/png,image/jpeg" data-key="${key}"></label></div></div>`;
+  const d = openDialog(`<h2>Logo & tanda tangan</h2>
+    <p class="small muted">Semua isian di sini bisa diubah kapan saja sebelum sertifikat dicetak. Gunakan PNG berlatar transparan atau JPG.</p>
+    <form id="dz" novalidate>
+      <h3>Logo</h3>
+      ${fileRow('sertifikat_logo2_file_id', 'Logo universitas (kosong = logo bawaan Universitas Tangerang Raya)', design.logo2_file_id)}
+      ${fileRow('sertifikat_logo_file_id', 'Logo kegiatan (kosong = logo PKM-UNTARA)', design.logo_file_id)}
+      <h3>Pelaksana</h3>
+      <div class="field"><label for="dz-pen">Tertulis di sertifikat: "diselenggarakan oleh …"</label><input id="dz-pen" maxlength="200" value="${esc(design.penyelenggara)}"></div>
+      <h3>Penanda tangan 1</h3>
+      <div class="field"><label for="dz-j1">Jabatan</label><input id="dz-j1" maxlength="80" value="${esc(design.ttd1_jabatan)}"></div>
+      <div class="field"><label for="dz-n1">Nama</label><input id="dz-n1" maxlength="120" value="${esc(design.ttd1_nama)}"></div>
+      ${fileRow('sertifikat_ttd1_file_id', 'Gambar tanda tangan 1', design.ttd1_file_id)}
+      <h3>Penanda tangan 2 (kosongkan nama untuk menyembunyikan)</h3>
+      <div class="field"><label for="dz-j2">Jabatan</label><input id="dz-j2" maxlength="80" value="${esc(design.ttd2_jabatan)}"></div>
+      <div class="field"><label for="dz-n2">Nama</label><input id="dz-n2" maxlength="120" value="${esc(design.ttd2_nama)}"></div>
+      ${fileRow('sertifikat_ttd2_file_id', 'Gambar tanda tangan 2', design.ttd2_file_id)}
+      <p class="small muted">Pastikan pemilik tanda tangan sudah memberi izin pemakaian. Berlaku untuk sertifikat peserta dan panitia.</p>
+      <div class="dialog-actions"><button type="button" class="btn ghost" data-close>Tutup</button><button class="btn" type="submit">Simpan</button></div>
+    </form>`, { onClose: done });
   d.addEventListener('click', (e) => { const v = e.target.closest('[data-view]'); if (v) viewFile(v.dataset.view); });
+  d.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const val = (id) => $(id, d).value.trim();
+    try {
+      await api('settings.update', { values: { penyelenggara: val('#dz-pen'), penanda_tangan_1_jabatan: val('#dz-j1'), penanda_tangan_1_nama: val('#dz-n1'),
+        penanda_tangan_2_jabatan: val('#dz-j2'), penanda_tangan_2_nama: val('#dz-n2') } });
+      Object.assign(design, { penyelenggara: val('#dz-pen'), ttd1_jabatan: val('#dz-j1'), ttd1_nama: val('#dz-n1'), ttd2_jabatan: val('#dz-j2'), ttd2_nama: val('#dz-n2') });
+      toast('Tersimpan.', 'ok');
+    } catch (err) { toast(errorText(err), 'err'); }
+  });
   d.addEventListener('change', async (e) => {
     const inp = e.target.closest('[data-key]');
     if (!inp || !inp.files[0]) return;
@@ -146,6 +172,15 @@ async function defaultLogo() {
   } catch { return null; }
 }
 
+/** Logo Universitas Tangerang Raya bawaan (disediakan pengguna; hak ciptanya milik universitas). Dipakai bila logo universitas belum diunggah. */
+async function defaultLogo2() {
+  try {
+    const r = await fetch(new URL('../assets/img/logo-universitas.png', location.href));
+    if (!r.ok) return null;
+    return { bytes: r.arrayBuffer(), mime: 'image/png' };
+  } catch { return null; }
+}
+
 export async function buildCertificatesPdf(certs, design, jenis, progress) {
   const { PDFDocument, StandardFonts, rgb } = await import('../../vendor/pdf-lib.esm.min.js');
   const pdf = await PDFDocument.create();
@@ -159,10 +194,10 @@ export async function buildCertificatesPdf(certs, design, jenis, progress) {
     const buf = await img.bytes;
     return img.mime === 'image/png' ? pdf.embedPng(buf) : pdf.embedJpg(buf);
   };
-  // Logo: unggahan Admin bila ada; jika tidak, logo resmi PKM-UNTARA yang ikut di aplikasi.
+  // Logo kegiatan: unggahan bila ada; jika tidak, logo PKM-UNTARA yang ikut di aplikasi. Logo universitas: unggahan (opsional).
   const logoSrc = design.logo_file_id ? fetchImage(design.logo_file_id) : defaultLogo();
-  const [logo, ttd1, ttd2] = await Promise.all([logoSrc, fetchImage(design.ttd1_file_id), fetchImage(design.ttd2_file_id)].map((p) => p.then(embed).catch(() => null)));
-  const navy = rgb(0, 0.18, 0.48), blue = rgb(0.11, 0.37, 0.84), orange = rgb(1, 0.57, 0.04), grey = rgb(0.35, 0.42, 0.51);
+  const [logo, logo2, ttd1, ttd2] = await Promise.all([logoSrc, design.logo2_file_id ? fetchImage(design.logo2_file_id) : defaultLogo2(), fetchImage(design.ttd1_file_id), fetchImage(design.ttd2_file_id)].map((p) => p.then(embed).catch(() => null)));
+  const navy = rgb(0, 0.18, 0.48), blue = rgb(0.11, 0.37, 0.84), orange = rgb(1, 0.57, 0.04), grey = rgb(0.35, 0.42, 0.51), sky = rgb(0.955, 0.972, 1);
   const base = design.url_situs || new URL('../', location.href).href;
   const tanggal = design.tanggal ? longDate(design.tanggal).replace(/^\w+, /, '') : '';
   const W = 841.89, H = 595.28;
@@ -170,43 +205,82 @@ export async function buildCertificatesPdf(certs, design, jenis, progress) {
     const t = safe(text);
     page.drawText(t, { x: (W - font.widthOfTextAtSize(t, size)) / 2, y, size, font, color });
   };
+  // Bentuk dengan koordinat PDF (asal kiri-bawah). drawSvgPath memakai sumbu-y terbalik, jadi y diubah.
+  const poly = (page, pts, color) => page.drawSvgPath('M ' + pts.map(([x, y]) => `${x.toFixed(2)} ${(H - y).toFixed(2)}`).join(' L ') + ' Z', { x: 0, y: H, color, borderWidth: 0 });
+  // Sudut berlapis: oranye (tepi tipis), navy, biru. ix/iy = arah ke dalam halaman.
+  const corner = (page, cx, cy, ix, iy, L) => {
+    const layer = (len, color) => {
+      const pt = (a, b) => [cx + ix * len * a, cy + iy * len * b];
+      const [x0, y0] = pt(0, 0), [x1, y1] = pt(1, 0), [x2, y2] = pt(0, 1), [c1x, c1y] = pt(0.38, 0.12), [c2x, c2y] = pt(0.12, 0.38);
+      page.drawSvgPath(`M ${x0} ${H - y0} L ${x1} ${H - y1} C ${c1x} ${H - c1y} ${c2x} ${H - c2y} ${x2} ${H - y2} Z`, { x: 0, y: H, color, borderWidth: 0 });
+    };
+    layer(L * 1.12, orange); layer(L, navy); layer(L * 0.66, blue);
+  };
+  const diamond = (page, cx, cy, r, color) => poly(page, [[cx - r, cy], [cx, cy + r], [cx + r, cy], [cx, cy - r]], color);
+
   for (let i = 0; i < certs.length; i++) {
     const c = certs[i];
     if (progress && i % 10 === 0) { progress(i + 1, certs.length); await new Promise((r) => setTimeout(r, 0)); }
     const page = pdf.addPage([W, H]);
-    page.drawRectangle({ x: 22, y: 22, width: W - 44, height: H - 44, borderColor: navy, borderWidth: 3 });
-    page.drawRectangle({ x: 32, y: 32, width: W - 64, height: H - 64, borderColor: orange, borderWidth: 1 });
-    page.drawRectangle({ x: 22, y: H - 30, width: W - 44, height: 8, color: navy });
-    page.drawRectangle({ x: W / 2 - 60, y: H - 30, width: 120, height: 8, color: orange });
-    let top = H - 70;
-    if (logo) {
-      const s = Math.min(70 / logo.height, 160 / logo.width);
-      page.drawImage(logo, { x: (W - logo.width * s) / 2, y: top - logo.height * s + 10, width: logo.width * s, height: logo.height * s });
-      top -= logo.height * s + 6;
-    }
-    center(page, 'SERTIFIKAT', top - 34, serif, 40, navy);
-    center(page, 'Nomor: ' + c.nomor, top - 54, reg, 11, grey);
-    center(page, 'diberikan kepada', top - 92, reg, 14, grey);
-    let size = 30;
-    while (bold.widthOfTextAtSize(safe(c.nama), size) > 680 && size > 16) size -= 1;
-    center(page, c.nama, top - 130, bold, size, navy);
-    const nameW = Math.min(680, bold.widthOfTextAtSize(safe(c.nama), size) + 40);
-    page.drawLine({ start: { x: (W - nameW) / 2, y: top - 140 }, end: { x: (W + nameW) / 2, y: top - 140 }, thickness: 1.2, color: orange });
-    center(page, `atas partisipasinya sebagai ${jenis === 'panitia' ? 'Panitia' + (c.jabatan ? ' (' + c.jabatan + ')' : '') : 'Peserta'} dalam kegiatan Pengabdian kepada Masyarakat`, top - 168, reg, 13, navy);
-    let y = top - 192;
-    wrap(design.judul || 'Kegiatan PKM-UNTARA', bold, 15, 640).slice(0, 2).forEach((l) => { center(page, l, y, bold, 15, navy); y -= 19; });
-    const detail = [design.penyelenggara ? 'yang diselenggarakan oleh ' + design.penyelenggara : '', design.mitra ? 'di ' + design.mitra + (design.lokasi ? ', ' + design.lokasi : '') : '', tanggal ? 'pada ' + tanggal : ''].filter(Boolean).join(' ') + '.';
-    wrap(detail, reg, 11.5, 640).slice(0, 3).forEach((l) => { center(page, l, y - 4, reg, 11.5, grey); y -= 15; });
+    // Latar lembut, panel putih, bingkai ganda
+    page.drawRectangle({ x: 0, y: 0, width: W, height: H, color: sky });
+    page.drawRectangle({ x: 18, y: 18, width: W - 36, height: H - 36, color: rgb(1, 1, 1), borderColor: navy, borderWidth: 3 });
+    page.drawRectangle({ x: 27, y: 27, width: W - 54, height: H - 54, borderColor: orange, borderWidth: 1 });
+    // Sudut hias: besar di kiri-atas dan kanan-bawah, kecil di dua sudut lain (QR dan logo tetap bebas)
+    corner(page, 27, H - 27, 1, -1, 92); corner(page, W - 27, 27, -1, 1, 92);
+    corner(page, W - 27, H - 27, -1, -1, 52); corner(page, 27, 27, 1, 1, 46);
 
-    // Tanda tangan
-    const sigs = [[design.ttd1_nama, design.ttd1_jabatan, ttd1], [design.ttd2_nama, design.ttd2_jabatan, ttd2]].filter((s) => s[0]);
-    const slots = sigs.length === 2 ? [W * 0.5, W * 0.78] : [W * 0.74];
+    // Kepala: logo universitas (kiri) dan logo PKM-UNTARA (kanan) mengapit identitas pelaksana; satu logo = di tengah
+    const place = (img, cx, topY, maxH, maxW) => { const s = Math.min(maxH / img.height, maxW / img.width); page.drawImage(img, { x: cx - img.width * s / 2, y: topY - img.height * s, width: img.width * s, height: img.height * s }); return img.height * s; };
+    const headTop = H - 46;
+    let titleY;
+    if (logo && logo2) {
+      place(logo2, 150, headTop, 66, 96);
+      place(logo, W - 150, headTop, 66, 96);
+      const kop = [['KEGIATAN PENGABDIAN KEPADA MASYARAKAT', bold, 10.5, orange],
+        [design.kelas || design.program_studi ? 'Kelas ' + (design.kelas || '') + (design.program_studi ? ' - Program Studi ' + design.program_studi : '') : '', bold, 13, navy],
+        [design.perguruan_tinggi || '', reg, 12, navy]].filter((k) => k[0].trim());
+      let ky = headTop - 18;
+      kop.forEach(([t, f, sz, col]) => { center(page, t, ky, f, sz, col); ky -= sz + 6; });
+      titleY = headTop - 100;
+    } else {
+      let used = 0;
+      if (logo) used = place(logo, W / 2, headTop, 62, 150);
+      titleY = headTop - used - 36;
+    }
+    center(page, 'SERTIFIKAT', titleY, serif, 40, navy);
+    center(page, 'Nomor: ' + c.nomor, titleY - 20, reg, 11, grey);
+    // Pemisah hias
+    const dy = titleY - 36;
+    page.drawLine({ start: { x: W / 2 - 110, y: dy }, end: { x: W / 2 - 14, y: dy }, thickness: 1, color: orange });
+    page.drawLine({ start: { x: W / 2 + 14, y: dy }, end: { x: W / 2 + 110, y: dy }, thickness: 1, color: orange });
+    diamond(page, W / 2, dy, 5, navy); diamond(page, W / 2 - 11, dy, 2.2, orange); diamond(page, W / 2 + 11, dy, 2.2, orange);
+
+    center(page, 'diberikan kepada', titleY - 62, reg, 14, grey);
+    let size = 30;
+    while (bold.widthOfTextAtSize(safe(c.nama), size) > 640 && size > 16) size -= 1;
+    const ny = titleY - 98;
+    center(page, c.nama, ny, bold, size, navy);
+    const nameW = Math.min(660, bold.widthOfTextAtSize(safe(c.nama), size) + 40);
+    page.drawLine({ start: { x: (W - nameW) / 2, y: ny - 10 }, end: { x: (W + nameW) / 2, y: ny - 10 }, thickness: 1.2, color: orange });
+    // Panitia: NIM di bawah nama (hanya di PDF; tidak ditampilkan di halaman cek sertifikat publik)
+    const nimOff = jenis === 'panitia' && c.nim ? 15 : 0;
+    if (nimOff) center(page, 'NIM ' + c.nim, ny - 27, reg, 12, grey);
+    center(page, `atas partisipasinya sebagai ${jenis === 'panitia' ? 'Panitia' + (c.jabatan ? ' (' + c.jabatan + ')' : '') : 'Peserta'} dalam kegiatan Pengabdian kepada Masyarakat`, ny - 38 - nimOff, reg, 13, navy);
+    let y = ny - 62 - nimOff;
+    wrap(design.judul || 'Kegiatan PKM-UNTARA', bold, 15, 620).slice(0, 2).forEach((l) => { center(page, l, y, bold, 15, navy); y -= 19; });
+    const detail = [design.penyelenggara ? 'yang diselenggarakan oleh ' + design.penyelenggara : '', design.mitra ? 'di ' + design.mitra + (design.lokasi ? ', ' + design.lokasi : '') : '', tanggal ? 'pada ' + tanggal : ''].filter(Boolean).join(' ') + '.';
+    wrap(detail, reg, 11.5, 620).slice(0, 3).forEach((l) => { center(page, l, y - 4, reg, 11.5, grey); y -= 15; });
+
+    // Tanda tangan (peserta dan panitia sama): penanda tangan 1 dan 2 dari Pengaturan, mudah diganti
+    const sigs = [[design.ttd1_nama, design.ttd1_jabatan, ttd1], [design.ttd2_nama, design.ttd2_jabatan, ttd2]].filter((x) => x[0]);
+    const slots = sigs.length === 2 ? [W * 0.5, W * 0.76] : [W * 0.72];
     sigs.forEach(([nama, jab, img], k) => {
       const cx = slots[k];
-      const t = (txt, yy, font, sz, col) => { const s = safe(txt); page.drawText(s, { x: cx - font.widthOfTextAtSize(s, sz) / 2, y: yy, size: sz, font, color: col }); };
+      const t = (txt, yy, font, sz, col) => { const x = safe(txt); page.drawText(x, { x: cx - font.widthOfTextAtSize(x, sz) / 2, y: yy, size: sz, font, color: col }); };
       if (k === sigs.length - 1 && tanggal) t(tanggal, 158, reg, 10.5, grey);
       t(jab || '', 142, reg, 11, navy);
-      if (img) { const s = Math.min(46 / img.height, 130 / img.width); page.drawImage(img, { x: cx - img.width * s / 2, y: 88, width: img.width * s, height: img.height * s }); }
+      if (img) { const sc = Math.min(46 / img.height, 130 / img.width); page.drawImage(img, { x: cx - img.width * sc / 2, y: 88, width: img.width * sc, height: img.height * sc }); }
       t(nama, 72, bold, 12, navy);
       const nw = bold.widthOfTextAtSize(safe(nama), 12);
       page.drawLine({ start: { x: cx - nw / 2, y: 69 }, end: { x: cx + nw / 2, y: 69 }, thickness: 0.8, color: navy });
@@ -215,15 +289,15 @@ export async function buildCertificatesPdf(certs, design, jenis, progress) {
     // QR verifikasi
     const url = `${base}#/sertifikat?no=${encodeURIComponent(c.nomor)}&k=${c.kode}`;
     const m = qrMatrix(url, 'M');
-    const box = 78, cell = box / (m.length + 2), qx = 52, qy = 52;
-    page.drawRectangle({ x: qx, y: qy, width: box, height: box, color: rgb(1, 1, 1) });
+    const box = 78, cell = box / (m.length + 2), qx = 60, qy = 60;
+    page.drawRectangle({ x: qx, y: qy, width: box, height: box, color: rgb(1, 1, 1), borderColor: sky, borderWidth: 1 });
     for (let r = 0; r < m.length; r++) for (let col = 0; col < m.length; col++) {
       if (m[r][col]) page.drawRectangle({ x: qx + (col + 1) * cell, y: qy + box - (r + 2) * cell, width: cell + 0.1, height: cell + 0.1, color: navy });
     }
     page.drawText('Verifikasi keaslian: pindai QR', { x: qx + box + 8, y: qy + 46, size: 8.5, font: bold, color: grey });
     page.drawText(safe('Kode: ' + c.kode), { x: qx + box + 8, y: qy + 33, size: 8.5, font: reg, color: grey });
     page.drawText(safe(base.replace(/^https?:\/\//, '').slice(0, 48)), { x: qx + box + 8, y: qy + 20, size: 7.5, font: reg, color: grey });
-    page.drawText('PKM-UNTARA', { x: qx + box + 8, y: qy + 7, size: 7.5, font: bold, color: blue });
+    page.drawText('Sistem PKM-UNTARA' + (design.kelas ? ' - Kelas ' + design.kelas : ''), { x: qx + box + 8, y: qy + 7, size: 7.5, font: bold, color: blue });
   }
   if (progress) progress(certs.length, certs.length);
   return pdf.save();

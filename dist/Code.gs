@@ -1,5 +1,5 @@
 /**
- * PKM-UNTARA Management System — backend Apps Script, versi 1.3.0
+ * PKM-UNTARA Management System — backend Apps Script, versi 1.3.2
  * Copyright (c) 2026 Fatur Rizky Fahriansyah. All rights reserved.
  * Developed & Designed by Fatur Rizky Fahriansyah (System Designer, Developer & Project Creator).
  * No permission is granted to reproduce, redistribute, commercially exploit, or claim authorship of this project
@@ -25,7 +25,7 @@
 var APP = {
   NAME: 'PKM-UNTARA',
   LONG_NAME: 'PKM-UNTARA — Pengabdian Kepada Masyarakat, Universitas Tangerang Raya',
-  VERSION: '1.3.0',
+  VERSION: '1.3.2',
   DEVELOPER: 'Fatur Rizky Fahriansyah',
   COPYRIGHT: 'Copyright (c) 2026 Fatur Rizky Fahriansyah. All rights reserved.',
   TZ: 'Asia/Jakarta'
@@ -1629,12 +1629,28 @@ var Users = {
     return { user: user, member: member, tempPassword: tp.temp };
   },
 
+  /**
+   * NIM anggota panitia (wajib untuk akun baru, dipakai di sertifikat panitia).
+   * Format dibuat longgar (huruf, angka, titik, garis, garis miring; 5-30 karakter) karena format NIM kampus tidak diasumsikan.
+   * Satu NIM tidak boleh dipakai dua anggota.
+   */
+  checkNim: function (value, exceptMemberId) {
+    var nim = Util.cleanText(value, 30);
+    if (!nim) throw new AppError('BAD_REQUEST', 'NIM wajib diisi.');
+    if (!/^[A-Za-z0-9.\/-]{5,30}$/.test(nim)) throw new AppError('BAD_REQUEST', 'NIM hanya berisi huruf, angka, titik, garis, atau garis miring (5-30 karakter).');
+    var dup = Db.first('Members', function (m) { return m.id !== exceptMemberId && String(m.nim || '').toLowerCase() === nim.toLowerCase(); });
+    if (dup) throw new AppError('CONFLICT', 'NIM sudah dipakai anggota lain (' + dup.nama + ').');
+    return nim;
+  },
+
   create: function (ctx, data) {
+    data.nim = Users.checkNim(data.nim, '');
     var r = Users.createAccount(ctx, data);
     return {
       id: r.user.id,
       nomor_akun: r.user.nomor_akun,
       nama: r.member.nama,
+      nim: r.member.nim,
       phone: r.user.phone_e164,
       tempPassword: r.tempPassword,
       tempPasswordExpiresHours: LIMITS.TEMP_PW_HOURS
@@ -1647,7 +1663,7 @@ var Users = {
     var member = Db.byId('Members', user.member_id);
     var patch = {};
     if (data.nama !== undefined) patch.nama = Util.requireText(data.nama, 'Nama', 120);
-    if (data.nim !== undefined) patch.nim = Util.cleanText(data.nim, 30);
+    if (data.nim !== undefined) patch.nim = Users.checkNim(data.nim, member.id);
     if (data.jabatan !== undefined) patch.jabatan = Util.cleanText(data.jabatan, 80);
     var before = { nama: member.nama, jabatan: member.jabatan || '' };
     if (data.division_id !== undefined) patch.division_id = Users.validateDivision(data.division_id);
@@ -1894,7 +1910,8 @@ var SETTING_KEYS = {
   penanda_tangan_1_jabatan: { label: 'Penanda tangan sertifikat 1 — jabatan', publik: false, grup: 'kegiatan' },
   penanda_tangan_2_nama: { label: 'Penanda tangan sertifikat 2 — nama (opsional)', publik: false, grup: 'kegiatan' },
   penanda_tangan_2_jabatan: { label: 'Penanda tangan sertifikat 2 — jabatan', publik: false, grup: 'kegiatan' },
-  sertifikat_logo_file_id: { label: 'Logo sertifikat (ID berkas, unggah dari halaman Sertifikat)', publik: false, grup: 'kegiatan' },
+  sertifikat_logo_file_id: { label: 'Logo kegiatan di sertifikat (ID berkas; kosong = logo PKM-UNTARA)', publik: false, grup: 'kegiatan' },
+  sertifikat_logo2_file_id: { label: 'Logo universitas di sertifikat (ID berkas; kosong = logo bawaan Universitas Tangerang Raya)', publik: false, grup: 'kegiatan' },
   sertifikat_ttd1_file_id: { label: 'Gambar tanda tangan 1 (ID berkas)', publik: false, grup: 'kegiatan' },
   sertifikat_ttd2_file_id: { label: 'Gambar tanda tangan 2 (ID berkas)', publik: false, grup: 'kegiatan' },
   sertifikat_panitia_min_hadir: { label: 'Sertifikat panitia: minimal kehadiran rapat (%)', publik: false, grup: 'kegiatan' },
@@ -1923,8 +1940,8 @@ var SETTING_DEFAULTS = {
   meja_registrasi: 'A,B,C',
   penyelenggara: 'Mahasiswa Kelas 3A2 Program Studi Teknologi Informasi, Universitas Tangerang Raya',
   penanda_tangan_1_nama: '', penanda_tangan_1_jabatan: 'Ketua Pelaksana',
-  penanda_tangan_2_nama: '', penanda_tangan_2_jabatan: '',
-  sertifikat_logo_file_id: '', sertifikat_ttd1_file_id: '', sertifikat_ttd2_file_id: '',
+  penanda_tangan_2_nama: 'Saryani, S.Kom., M.TI.', penanda_tangan_2_jabatan: 'Kaprodi Teknologi Informasi',
+  sertifikat_logo_file_id: '', sertifikat_logo2_file_id: '', sertifikat_ttd1_file_id: '', sertifikat_ttd2_file_id: '',
   sertifikat_panitia_min_hadir: '0', url_situs: '', url_aplikasi: '', wa_ringkasan_harian: 'tidak'
 };
 
@@ -1972,7 +1989,10 @@ var Settings = {
     if (!adaSert && cur.format_nomor_sertifikat === old.format_nomor_sertifikat) {
       Settings.set('format_nomor_sertifikat', SETTING_DEFAULTS.format_nomor_sertifikat, 'migrasi-1.2.0'); done.push('format_nomor_sertifikat');
     }
-    if (done.length) Audit.log(null, 'migrasi_pengaturan', 'Settings', '', 'v1.2.0: ' + done.join(', '));
+    // v1.3.2: penanda tangan kedua = Kaprodi Teknologi Informasi (sama dengan dosen pengampu). Hanya mengisi yang MASIH KOSONG.
+    if (!cur.penanda_tangan_2_jabatan) { Settings.set('penanda_tangan_2_jabatan', SETTING_DEFAULTS.penanda_tangan_2_jabatan, 'migrasi-1.3.2'); done.push('penanda_tangan_2_jabatan'); }
+    if (!cur.penanda_tangan_2_nama) { Settings.set('penanda_tangan_2_nama', SETTING_DEFAULTS.penanda_tangan_2_nama, 'migrasi-1.3.2'); done.push('penanda_tangan_2_nama'); }
+    if (done.length) Audit.log(null, 'migrasi_pengaturan', 'Settings', '', done.join(', '));
     return done;
   },
 
@@ -3761,12 +3781,18 @@ var Certificates = {
     var eligible = Certificates.eligible(jenis);
     var issued = {};
     Certificates.activeCerts(jenis).forEach(function (c) { issued[c.penerima_id] = c; });
+    var tanpaNim = [];
+    if (jenis === 'panitia') {
+      var nimOf = {}; Db.all('Members').forEach(function (m) { nimOf[m.id] = m.nim; });
+      tanpaNim = eligible.filter(function (e) { return !nimOf[e.id]; }).map(function (e) { return e.nama; });
+    }
     var mismatch = eligible.filter(function (e) { return issued[e.id] && issued[e.id].nama_tercetak !== e.nama; });
     return {
       jenis: jenis,
       memenuhi: eligible.length,
       sudahTerbit: eligible.filter(function (e) { return issued[e.id]; }).length,
       belumTerbit: eligible.filter(function (e) { return !issued[e.id]; }).length,
+      tanpaNim: tanpaNim,
       namaBerubah: mismatch.map(function (e) { return { id: issued[e.id].id, nomor: issued[e.id].nomor, lama: issued[e.id].nama_tercetak, baru: e.nama }; })
     };
   },
@@ -3793,14 +3819,17 @@ var Certificates = {
     var jenis = data.jenis === 'panitia' ? 'panitia' : 'peserta';
     var extra = {};
     if (jenis === 'peserta') Participants.active().forEach(function (p) { extra[p.id] = { kelas: p.kelas, jurusan: p.jurusan, nomor_peserta: p.nomor_peserta }; });
-    else Crud.refs().members.forEach(function (m) { extra[m.id] = { divisi: m.divisi, jabatan: m.jabatan }; });
+    else {
+      var nimMap = {}; Db.all('Members').forEach(function (mm) { nimMap[mm.id] = mm.nim || ''; });
+      Crud.refs().members.forEach(function (m) { extra[m.id] = { divisi: m.divisi, jabatan: m.jabatan, nim: nimMap[m.id] || '' }; });
+    }
     return Crud.activeRows({ sheet: 'Certificates' }).filter(function (c) { return c.jenis === jenis; })
       .sort(function (a, b) { return a.nomor < b.nomor ? -1 : 1; })
       .map(function (c) {
         var x = extra[c.penerima_id] || {};
         return { id: c.id, nomor: c.nomor, nama: c.nama_tercetak, kode: Certificates.code(c.nomor), status: c.status,
           diterbitkan_at: c.diterbitkan_at, alasan_cabut: c.alasan_cabut, kelas: x.kelas || '', jurusan: x.jurusan || '',
-          nomor_peserta: x.nomor_peserta || '', divisi: x.divisi || '', jabatan: x.jabatan || '' };
+          nomor_peserta: x.nomor_peserta || '', divisi: x.divisi || '', jabatan: x.jabatan || '', nim: x.nim || '' };
       });
   },
 
@@ -3822,7 +3851,8 @@ var Certificates = {
       penyelenggara: s.penyelenggara || '', mitra: s.mitra || '', lokasi: s.lokasi_mitra || '',
       ttd1_nama: s.penanda_tangan_1_nama || '', ttd1_jabatan: s.penanda_tangan_1_jabatan || '',
       ttd2_nama: s.penanda_tangan_2_nama || '', ttd2_jabatan: s.penanda_tangan_2_jabatan || '',
-      logo_file_id: s.sertifikat_logo_file_id || '', ttd1_file_id: s.sertifikat_ttd1_file_id || '', ttd2_file_id: s.sertifikat_ttd2_file_id || '',
+      perguruan_tinggi: s.perguruan_tinggi || '', program_studi: s.program_studi || '', kelas: s.kelas || '',
+      logo_file_id: s.sertifikat_logo_file_id || '', logo2_file_id: s.sertifikat_logo2_file_id || '', ttd1_file_id: s.sertifikat_ttd1_file_id || '', ttd2_file_id: s.sertifikat_ttd2_file_id || '',
       url_situs: s.url_situs || ''
     };
   },

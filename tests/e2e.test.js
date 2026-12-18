@@ -123,6 +123,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
     await page.click('#add');
     await page.fill('#u-nama', 'Siti Anggota');
     await page.fill('#u-phone', '0812 0000 0055');
+    await page.fill('#u-nim', '20240055');
     await page.selectOption('#u-div', { label: 'Acara' });
     await page.check('input[name="u-role"][value="anggota"]');
     await page.click('#uf button[type=submit]');
@@ -135,6 +136,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
     await page.click('#add');
     await page.fill('#u-nama', 'Duplikat');
     await page.fill('#u-phone', '6281200000055');
+    await page.fill('#u-nim', '20240056');
     await page.click('#uf button[type=submit]');
     await page.waitForSelector('#dmsg .alert');
     assert((await page.textContent('#dmsg')).includes('sudah dipakai'), 'pesan ganda');
@@ -284,6 +286,30 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
     assert(head === '%PDF-', 'berkas PDF');
     member.pdfSize = fs.statSync(file).size;
     await shot('14-sertifikat');
+  });
+
+  await step('Sertifikat: dialog Logo & tanda tangan (Ketua Pelaksana + Kaprodi) bisa diubah dan tersimpan', async () => {
+    await go('#/sertifikat');
+    await page.waitForSelector('#design');
+    await page.click('#design');
+    await page.waitForSelector('#dz-j1');
+    assert((await page.inputValue('#dz-j1')) === 'Ketua Pelaksana', 'jabatan 1 bawaan Ketua Pelaksana');
+    assert((await page.inputValue('#dz-j2')) === 'Kaprodi Teknologi Informasi', 'jabatan 2 bawaan Kaprodi Teknologi Informasi');
+    assert((await page.textContent('dialog[open]')).includes('Logo universitas'), 'ada unggahan logo universitas');
+    await page.fill('#dz-n1', 'Nama Ketua Uji');
+    await page.fill('#dz-j2', 'Kepala Program Studi');
+    await page.click('dialog[open] button[type=submit]');
+    await page.waitForSelector('.toast');
+    await page.click('dialog[open] [data-close]');
+    await page.waitForSelector('#design');
+    await page.click('#design');
+    await page.waitForSelector('#dz-n1');
+    assert((await page.inputValue('#dz-n1')) === 'Nama Ketua Uji', 'nama tersimpan');
+    assert((await page.inputValue('#dz-j2')) === 'Kepala Program Studi', 'jabatan tersimpan');
+    await page.fill('#dz-j2', 'Kaprodi Teknologi Informasi');
+    await page.click('dialog[open] button[type=submit]');
+    await page.waitForTimeout(300);
+    await page.click('dialog[open] [data-close]');
   });
 
   await step('Verifikasi sertifikat publik dari tautan QR: SAH; kode salah: tidak valid', async () => {

@@ -90,12 +90,28 @@ var Users = {
     return { user: user, member: member, tempPassword: tp.temp };
   },
 
+  /**
+   * NIM anggota panitia (wajib untuk akun baru, dipakai di sertifikat panitia).
+   * Format dibuat longgar (huruf, angka, titik, garis, garis miring; 5-30 karakter) karena format NIM kampus tidak diasumsikan.
+   * Satu NIM tidak boleh dipakai dua anggota.
+   */
+  checkNim: function (value, exceptMemberId) {
+    var nim = Util.cleanText(value, 30);
+    if (!nim) throw new AppError('BAD_REQUEST', 'NIM wajib diisi.');
+    if (!/^[A-Za-z0-9.\/-]{5,30}$/.test(nim)) throw new AppError('BAD_REQUEST', 'NIM hanya berisi huruf, angka, titik, garis, atau garis miring (5-30 karakter).');
+    var dup = Db.first('Members', function (m) { return m.id !== exceptMemberId && String(m.nim || '').toLowerCase() === nim.toLowerCase(); });
+    if (dup) throw new AppError('CONFLICT', 'NIM sudah dipakai anggota lain (' + dup.nama + ').');
+    return nim;
+  },
+
   create: function (ctx, data) {
+    data.nim = Users.checkNim(data.nim, '');
     var r = Users.createAccount(ctx, data);
     return {
       id: r.user.id,
       nomor_akun: r.user.nomor_akun,
       nama: r.member.nama,
+      nim: r.member.nim,
       phone: r.user.phone_e164,
       tempPassword: r.tempPassword,
       tempPasswordExpiresHours: LIMITS.TEMP_PW_HOURS
@@ -108,7 +124,7 @@ var Users = {
     var member = Db.byId('Members', user.member_id);
     var patch = {};
     if (data.nama !== undefined) patch.nama = Util.requireText(data.nama, 'Nama', 120);
-    if (data.nim !== undefined) patch.nim = Util.cleanText(data.nim, 30);
+    if (data.nim !== undefined) patch.nim = Users.checkNim(data.nim, member.id);
     if (data.jabatan !== undefined) patch.jabatan = Util.cleanText(data.jabatan, 80);
     var before = { nama: member.nama, jabatan: member.jabatan || '' };
     if (data.division_id !== undefined) patch.division_id = Users.validateDivision(data.division_id);

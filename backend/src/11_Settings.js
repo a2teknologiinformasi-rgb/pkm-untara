@@ -32,7 +32,8 @@ var SETTING_KEYS = {
   penanda_tangan_1_jabatan: { label: 'Penanda tangan sertifikat 1 — jabatan', publik: false, grup: 'kegiatan' },
   penanda_tangan_2_nama: { label: 'Penanda tangan sertifikat 2 — nama (opsional)', publik: false, grup: 'kegiatan' },
   penanda_tangan_2_jabatan: { label: 'Penanda tangan sertifikat 2 — jabatan', publik: false, grup: 'kegiatan' },
-  sertifikat_logo_file_id: { label: 'Logo sertifikat (ID berkas, unggah dari halaman Sertifikat)', publik: false, grup: 'kegiatan' },
+  sertifikat_logo_file_id: { label: 'Logo kegiatan di sertifikat (ID berkas; kosong = logo PKM-UNTARA)', publik: false, grup: 'kegiatan' },
+  sertifikat_logo2_file_id: { label: 'Logo universitas di sertifikat (ID berkas; kosong = logo bawaan Universitas Tangerang Raya)', publik: false, grup: 'kegiatan' },
   sertifikat_ttd1_file_id: { label: 'Gambar tanda tangan 1 (ID berkas)', publik: false, grup: 'kegiatan' },
   sertifikat_ttd2_file_id: { label: 'Gambar tanda tangan 2 (ID berkas)', publik: false, grup: 'kegiatan' },
   sertifikat_panitia_min_hadir: { label: 'Sertifikat panitia: minimal kehadiran rapat (%)', publik: false, grup: 'kegiatan' },
@@ -61,8 +62,8 @@ var SETTING_DEFAULTS = {
   meja_registrasi: 'A,B,C',
   penyelenggara: 'Mahasiswa Kelas 3A2 Program Studi Teknologi Informasi, Universitas Tangerang Raya',
   penanda_tangan_1_nama: '', penanda_tangan_1_jabatan: 'Ketua Pelaksana',
-  penanda_tangan_2_nama: '', penanda_tangan_2_jabatan: '',
-  sertifikat_logo_file_id: '', sertifikat_ttd1_file_id: '', sertifikat_ttd2_file_id: '',
+  penanda_tangan_2_nama: 'Saryani, S.Kom., M.TI.', penanda_tangan_2_jabatan: 'Kaprodi Teknologi Informasi',
+  sertifikat_logo_file_id: '', sertifikat_logo2_file_id: '', sertifikat_ttd1_file_id: '', sertifikat_ttd2_file_id: '',
   sertifikat_panitia_min_hadir: '0', url_situs: '', url_aplikasi: '', wa_ringkasan_harian: 'tidak'
 };
 
@@ -110,7 +111,10 @@ var Settings = {
     if (!adaSert && cur.format_nomor_sertifikat === old.format_nomor_sertifikat) {
       Settings.set('format_nomor_sertifikat', SETTING_DEFAULTS.format_nomor_sertifikat, 'migrasi-1.2.0'); done.push('format_nomor_sertifikat');
     }
-    if (done.length) Audit.log(null, 'migrasi_pengaturan', 'Settings', '', 'v1.2.0: ' + done.join(', '));
+    // v1.3.2: penanda tangan kedua = Kaprodi Teknologi Informasi (sama dengan dosen pengampu). Hanya mengisi yang MASIH KOSONG.
+    if (!cur.penanda_tangan_2_jabatan) { Settings.set('penanda_tangan_2_jabatan', SETTING_DEFAULTS.penanda_tangan_2_jabatan, 'migrasi-1.3.2'); done.push('penanda_tangan_2_jabatan'); }
+    if (!cur.penanda_tangan_2_nama) { Settings.set('penanda_tangan_2_nama', SETTING_DEFAULTS.penanda_tangan_2_nama, 'migrasi-1.3.2'); done.push('penanda_tangan_2_nama'); }
+    if (done.length) Audit.log(null, 'migrasi_pengaturan', 'Settings', '', done.join(', '));
     return done;
   },
 

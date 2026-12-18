@@ -9,7 +9,7 @@
  * jatuh ke cache saat offline. Permintaan API (Apps Script) TIDAK pernah di-cache.
  * Naikkan VERSION setiap rilis agar cache lama dibersihkan.
  */
-const VERSION = 'pkm-untara-v1.3.1';
+const VERSION = 'pkm-untara-v1.3.2';
 const CORE = [
   './', './index.html', './app/', './app/index.html', './manifest.webmanifest',
   './assets/css/app.css',
@@ -20,7 +20,7 @@ const CORE = [
   './assets/js/views/harih.js', './assets/js/views/edukasi.js', './assets/js/views/hasil.js', './assets/js/views/sistem.js',
   './assets/vendor/qrcode.js', './assets/vendor/pdf-lib.esm.min.js',
   './assets/img/icon-192.png', './assets/img/icon-512.png', './assets/img/apple-touch-icon.png',
-  './assets/img/icon-maskable-512.png', './assets/img/logo-mark.png', './assets/img/logo-pkm-untara.png'
+  './assets/img/icon-maskable-512.png', './assets/img/logo-mark.png', './assets/img/logo-pkm-untara.png', './assets/img/logo-universitas.png'
 ];
 
 self.addEventListener('install', (event) => {

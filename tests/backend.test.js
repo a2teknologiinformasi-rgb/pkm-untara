@@ -138,11 +138,11 @@ test('Admin membuat akun anggota; nomor ganda ditolak', () => {
   const divs = ok(call('divisions.list', {}, adminToken));
   eq(divs.length, 9, '9 divisi awal');
   const acara = divs.find((d) => d.nama === 'Acara');
-  const r = ok(call('users.create', { nama: 'Anggota Uji', phone: '081200000002', division_id: acara.id, jabatan: 'Staf', role_kode: 'anggota' }, adminToken));
+  const r = ok(call('users.create', { nama: 'Anggota Uji', nim: '20240001', phone: '081200000002', division_id: acara.id, jabatan: 'Staf', role_kode: 'anggota' }, adminToken));
   eq(r.nomor_akun, 'PKM-002');
   assert(r.tempPassword && r.tempPassword.length === 10, 'sandi awal 10 karakter');
   anggota = { id: r.id, phone: '081200000002', temp: r.tempPassword };
-  eq(errCode(call('users.create', { nama: 'Ganda', phone: '6281200000002', role_kode: 'anggota' }, adminToken)), 'CONFLICT');
+  eq(errCode(call('users.create', { nama: 'Ganda', nim: '20240002', phone: '6281200000002', role_kode: 'anggota' }, adminToken)), 'CONFLICT');
   eq(errCode(call('users.create', { nama: '', phone: '081200000003' }, adminToken)), 'BAD_REQUEST', 'nama wajib');
   eq(errCode(call('users.create', { nama: 'X', phone: '12' }, adminToken)), 'BAD_REQUEST', 'nomor tidak valid');
 });
@@ -199,7 +199,7 @@ test('Ubah peran anggota menjadi sekretariat langsung berlaku', () => {
 });
 
 test('Formula injection dicegah di sel spreadsheet', () => {
-  const r = ok(call('users.create', { nama: '=HYPERLINK("http://x","klik")', phone: '081200000009', role_kode: 'anggota' }, adminToken));
+  const r = ok(call('users.create', { nama: '=HYPERLINK("http://x","klik")', nim: '20240003', phone: '081200000009', role_kode: 'anggota' }, adminToken));
   const rows = sheetRows('Members');
   const raw = rows.find((row) => String(row[rows[0].indexOf('nama')]).includes('HYPERLINK'));
   assert(String(raw[rows[0].indexOf('nama')]).startsWith("'="), 'disimpan sebagai teks');

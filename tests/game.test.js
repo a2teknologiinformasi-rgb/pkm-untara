@@ -74,7 +74,7 @@ test('Gabung dengan nomor peserta: nama dari registrasi; nomor salah/ganda ditol
 });
 
 test('Hanya panitia berwenang yang memandu game', () => {
-  const u = ok(call('users.create', { nama: 'Anggota Biasa', phone: '081100000077', role_kode: 'anggota' }, A));
+  const u = ok(call('users.create', { nama: 'Anggota Biasa', nim: '20240101', phone: '081100000077', role_kode: 'anggota' }, A));
   const t = ok(call('auth.login', { phone: '081100000077', password: u.tempPassword }, null, 'hp-ang')).token;
   ok(call('auth.changePassword', { oldPassword: u.tempPassword, newPassword: 'AnggotaKuat#1' }, t));
   eq(code(call('game.create', { bank: 'PKn Uji' }, t)), 'FORBIDDEN');

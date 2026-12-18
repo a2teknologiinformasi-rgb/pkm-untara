@@ -3,6 +3,31 @@
 PKM-UNTARA Management System — Copyright (c) 2026 Fatur Rizky Fahriansyah. All rights reserved.
 Seluruh versi di bawah dirancang dan dikembangkan oleh **Fatur Rizky Fahriansyah** (System Designer, Developer & Project Creator).
 
+## 1.3.2 — 18 Desember 2026 (desain sertifikat; frontend + perubahan kecil di backend)
+
+### Dasar permintaan
+Sertifikat perlu memuat dua logo (universitas dan PKM-UNTARA), menegaskan bahwa pelaksananya **Kelas 3A2 Program Studi Teknologi Informasi** (bukan seluruh Untara), memakai penanda tangan **Ketua Pelaksana** dan **Kaprodi Teknologi Informasi** yang mudah diganti, dan tampil lebih menarik.
+
+### Perubahan
+- **Dua logo.** Logo Universitas Tangerang Raya di kiri atas (logo yang Anda kirim sudah ikut sebagai bawaan; bisa diganti lewat unggahan), logo PKM-UNTARA di kanan atas. Tanpa logo universitas, tampil satu logo di tengah seperti sebelumnya.
+- **Identitas pelaksana di kepala sertifikat:** "Kegiatan Pengabdian kepada Masyarakat / Kelas 3A2 - Program Studi Teknologi Informasi / Universitas Tangerang Raya". Nilainya dari Pengaturan (kelas, program studi, perguruan tinggi). Kalimat "diselenggarakan oleh …" dan teks di sudut QR ("Sistem PKM-UNTARA - Kelas 3A2") juga menyebut kelas.
+- **Penanda tangan** (peserta dan panitia sama): Ketua Pelaksana dan Kaprodi Teknologi Informasi. Jabatan, nama, gambar tanda tangan, dan kalimat pelaksana kini bisa diubah langsung di dialog **Logo & tanda tangan** (izin Ketua). Nama dan jabatan penanda tangan 2 dikosongkan = tidak tampil.
+- **Tampilan:** latar lembut, bingkai ganda, ornamen sudut berlapis (navy, biru, oranye), pemisah hias di bawah judul. Logo kegiatan tidak lagi dipakai sebagai watermark (terlihat seperti kotak abu-abu).
+- **NIM panitia.**
+  - Formulir **Tambah anggota / Ubah akun** (menu Pengguna): NIM kini **wajib** (huruf, angka, titik, garis, garis miring; 5-30 karakter) dan tidak boleh dipakai dua anggota. Daftar pengguna menampilkan NIM dan bisa dicari dengan NIM.
+  - Akun lama tanpa NIM tetap berfungsi. NIM wajib diisi saat akun itu diubah.
+  - **Sertifikat panitia** mencetak "NIM …" di bawah nama. Halaman Sertifikat memperingatkan panitia yang belum memiliki NIM.
+  - NIM **tidak** muncul di halaman cek sertifikat publik (diuji).
+  - Akun yang dibuat otomatis oleh `setup` (akun utama) tidak diwajibkan NIM.
+- **Backend:** kunci baru `sertifikat_logo2_file_id`; `certificates.design` mengirim logo 2, kelas, program studi, dan perguruan tinggi. Bawaan baru: jabatan penanda tangan 2 = Kaprodi Teknologi Informasi; nama = dosen pengampu yang tercatat (sama dengan Kaprodi menurut keterangan pengguna).
+- **Migrasi `setup`:** hanya mengisi jabatan dan nama penanda tangan 2 **yang masih kosong**. Isian yang sudah diubah tidak ditimpa. Tidak ada perubahan pada struktur sheet.
+
+### Pengujian
+- Backend: 37, 26, 9, 6, 12, dan 7 uji baru (`tests/v132.test.js`, termasuk NIM wajib/ganda/format dan NIM tidak bocor di verifikasi publik) lulus.
+- Browser: 26/26 (termasuk dialog Logo & tanda tangan), tata letak 19/19.
+- PDF contoh dibuat dengan kode asli, lalu diperiksa visual: nama pendek, nama sangat panjang, sertifikat panitia, dan satu logo.
+- Belum diuji: unggah logo universitas sungguhan lewat Google Drive, cetak ke kertas, dan pembacaan QR dari kertas.
+
 ## 1.3.1 — 18 Desember 2026 (perbaikan UI/UX dan kecepatan tampil; hanya frontend)
 
 Diaudit dari situs yang terpasang di pkm-untara.web.id.

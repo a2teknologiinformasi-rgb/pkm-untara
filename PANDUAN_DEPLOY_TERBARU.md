@@ -1,133 +1,63 @@
-# Panduan Deploy Terbaru — PKM-UNTARA v1.3.1 (perbaikan UI/UX)
+# Panduan Deploy Terbaru — PKM-UNTARA v1.3.2 (desain sertifikat dan NIM panitia)
 
-Situs: **https://pkm-untara.web.id**. Bahan: `PKM-UNTARA_UI-UX_FINAL.zip`.
+Situs: **https://pkm-untara.web.id**. Bahan: `PKM-UNTARA_v1.3.2.zip`.
 
-Pembaruan ini **hanya mengubah tampilan (frontend)**. Backend Apps Script, database (Google Sheets), autentikasi, dan domain tidak berubah.
+Pembaruan ini mengubah **dua tempat**:
 
-- **Tidak perlu** menyentuh Apps Script: tidak perlu tempel `Code.gs`, menjalankan `setup`, atau deploy versi baru.
-- `dist/Code.gs` di zip sama persis dengan yang sedang berjalan (backend v1.3.0).
+1. **Apps Script (backend):** satu kali tempel `Code.gs` baru, jalankan `setup`, lalu deploy versi baru. Perubahannya kecil: satu pengaturan baru untuk logo universitas dan bawaan penanda tangan.
+2. **GitHub (frontend):** unggah isi zip.
 
-Perkiraan waktu: ±15 menit.
-
----
-
-## 1. Persiapan sebelum deployment
-
-1. Ekstrak `PKM-UNTARA_UI-UX_FINAL.zip` di laptop. Isinya satu folder `PKM-UNTARA_UI-UX_FINAL/`.
-2. Catat commit terakhir di repo GitHub sebagai titik kembali. Buka tab **Code → Commits**, lalu salin kode commit teratas (7 karakter). Kode ini dipakai bila perlu rollback (bagian 8).
-3. Pastikan situs yang sekarang masih bisa dibuka. Dengan begitu, masalah sesudah deploy bisa dibedakan dari masalah yang sudah ada sebelumnya.
+Database, struktur sheet, login, dan domain tidak berubah. Perkiraan waktu: ±20 menit.
 
 ---
 
-## 2. File dan folder yang diperbarui
+## A. Apps Script (backend)
 
-| Berkas | Perubahan |
-|---|---|
-| `frontend/index.html` | Header dan navigasi dibungkus satu wadah lengket; tombol **Masuk**; navigasi tertulis langsung di HTML (tampil seketika); footer tiga baris; `modulepreload` |
-| `frontend/app/index.html` | `modulepreload` untuk semua modul dashboard (pemuatan paralel) |
-| `frontend/assets/css/app.css` | Bagian 13 baru: header, navigasi, hero, footer, halaman masuk, topbar, dan navigasi bawah dibuat ringkas; footer minimalis |
-| `frontend/assets/js/public.js` | Kerangka halaman tampil langsung; konten tersimpan di perangkat ditampilkan dulu lalu diperbarui dari server; halaman statis tidak menunggu server |
-| `frontend/assets/js/app.js` | Dashboard tampil dari data akun di perangkat, sesi diperiksa ulang di latar; service worker didaftarkan setelah halaman tampil |
-| `frontend/assets/js/views/beranda.js` | Sapaan tampil seketika; ringkasan menyusul |
-| `frontend/assets/js/brand.js` | Format footer final; versi 1.3.1 |
-| `frontend/assets/js/config.js` | `API_URL` **sudah diisi** URL Web App yang dipakai situs sekarang |
-| `frontend/sw.js` | Versi cache `pkm-untara-v1.3.1` (cache lama otomatis dibersihkan) |
-| `tests/visual.test.js`, `tests/server.js` | Uji tata letak 8 ukuran layar dan uji cepat-tampil |
-| `CHANGELOG.md`, `PROJECT_STATUS.md`, `README.md`, `package.json` | Catatan versi 1.3.1 |
+1. Buka proyek Apps Script Anda. Di zip, buka `dist/Code.gs`, salin **seluruh isinya**.
+2. Di editor Apps Script, buka berkas `Code.gs`, hapus isinya, lalu tempel isi yang baru. Klik **Simpan**.
+3. Pilih fungsi **`setup`** di bar atas, lalu klik **Jalankan**. Ini aman diulang. Fungsi ini hanya menambah pengaturan yang belum ada dan mengisi jabatan serta nama penanda tangan 2 **yang masih kosong**. Isian yang sudah Anda ubah tidak ditimpa.
+4. **Deploy → Kelola deployment → ikon pensil → Versi: Versi baru → Deploy.** Jangan membuat deployment baru, agar URL `/exec` tetap sama.
+5. Buka URL `…/exec` di browser. Harus tampil `"ok":true` dan `"version":"1.3.2"`.
 
-Yang **tidak** berubah: `backend/`, `dist/Code.gs`, `.github/workflows/pages.yml`, dan struktur folder.
+## B. GitHub (frontend)
 
----
+1. Ekstrak zip, lalu buka repo di GitHub: **Add file → Upload files**.
+2. Seret **seluruh isi** folder hasil ekstrak. Folder `.github` tersembunyi: Mac `Cmd+Shift+.`, Windows **View → Hidden items**. Bila repo sudah pernah di-deploy, `.github` tidak berubah dan boleh dilewati.
+3. Pesan commit `v1.3.2 sertifikat`, klik **Commit changes**, lalu tunggu tab **Actions** hijau (±2 menit).
+4. Buka situs dan gulir ke bawah. Footer harus menampilkan **v1.3.2**. Bila masih v1.3.1, muat ulang sekali lagi.
 
-## 3. Deployment ke GitHub Pages
-
-Situs dipublikasikan oleh GitHub Actions (`.github/workflows/pages.yml`) dari folder `frontend/`.
-
-1. Buka repo di GitHub, lalu klik **Add file → Upload files**.
-2. Buka folder hasil ekstrak `PKM-UNTARA_UI-UX_FINAL/`. Pilih **seluruh isinya** (bukan folder itu sendiri), lalu seret ke halaman unggah:
-   - folder `.github`, `backend`, `dist`, `frontend`, `scripts`, `tests`;
-   - berkas `package.json`, `.gitignore`, `LICENSE`, dan semua `.md`.
-
-   Folder `.github` tersembunyi. Di Mac tekan `Cmd+Shift+.`; di Windows pilih **View → Hidden items**.
-3. Pesan commit: `v1.3.1 UI/UX`, lalu klik **Commit changes**. Berkas lama yang namanya sama akan ditimpa, dan berkas lain di repo tidak dihapus.
-4. Buka tab **Actions**. Workflow **Deploy GitHub Pages** berjalan dalam dua tahap, *test* lalu *deploy*. Tunggu sampai **hijau** (±2 menit).
-   Bila merah di tahap test, ada berkas yang tidak terunggah. Unggah ulang folder `tests` dan `backend`.
+Jangan ubah **Settings → Pages** (domain dan Source). `API_URL` di `config.js` sudah berisi URL yang sama dengan yang sekarang.
 
 ---
 
-## 4. Konfigurasi yang harus dipertahankan
+## C. NIM panitia
 
-- **Domain** `pkm-untara.web.id`: diatur di **Settings → Pages → Custom domain**, bukan oleh berkas di repo. Jangan diubah, dan jangan centang ulang apa pun di halaman itu.
-- **Settings → Pages → Source** tetap **GitHub Actions**.
-- **`frontend/assets/js/config.js`**: `API_URL` sudah berisi URL Web App yang sekarang dipakai (berakhiran `…qwrss6pw/exec`). Ganti hanya bila Anda membuat deployment Apps Script **baru**. Memperbarui versi pada deployment yang sama tidak mengubah URL.
-- **Apps Script dan Script Properties** tidak disentuh, termasuk MPWA, `ADMIN_PHONE`, `ADMIN_NAME`, dan `PEPPER`.
+- Di menu **Pengguna**, formulir **Tambah anggota** dan **Ubah akun** kini punya kolom **NIM** yang **wajib**. NIM tidak boleh sama dengan anggota lain.
+- Akun yang sudah ada belum punya NIM. Buka **Pengguna → Ubah** untuk tiap anggota (termasuk akun Anda sendiri) dan isi NIM-nya. Akun yang belum punya NIM tetap bisa masuk dan bekerja seperti biasa.
+- Di **Sertifikat → Panitia**, aplikasi memperingatkan siapa saja yang belum punya NIM. Lengkapi dulu sebelum menerbitkan atau mencetak. Sertifikat tanpa NIM tetap bisa dicetak, hanya baris NIM-nya tidak muncul.
+- NIM tercetak di PDF sertifikat panitia, di bawah nama. NIM tidak tampil di halaman cek sertifikat publik.
 
----
+## D. Mengatur sertifikat di aplikasi
 
-## 5. Memastikan website berjalan setelah deployment
+Masuk ke dashboard sebagai Ketua (butuh izin Kegiatan), lalu buka **Sertifikat → Logo & tanda tangan**.
 
-1. Buka https://pkm-untara.web.id. Di HP, tutup lalu buka lagi tab atau aplikasinya. Bila muncul banner **"Versi baru tersedia"**, ketuk **Muat ulang**.
-2. Gulir ke paling bawah. Footer harus menampilkan **v1.3.1**. Bila masih v1.3.0, muat ulang sekali lagi (service worker sedang mengganti cache).
-3. Buka https://pkm-untara.web.id/app/ lalu masuk dengan akun Anda.
+1. **Logo universitas:** logo Universitas Tangerang Raya yang Anda kirim **sudah ikut sebagai bawaan**, jadi tidak perlu diunggah. Unggah hanya bila ingin menggantinya (PNG berlatar transparan lebih baik). Pastikan universitas mengizinkan pemakaian logonya di sertifikat.
+2. **Pelaksana:** kalimat "diselenggarakan oleh …". Bawaannya "Mahasiswa Kelas 3A2 Program Studi Teknologi Informasi, Universitas Tangerang Raya".
+3. **Penanda tangan 1:** jabatan **Ketua Pelaksana**. Isi **nama** Ketua Pelaksana, dan unggah gambar tanda tangan bila ada.
+4. **Penanda tangan 2:** jabatan **Kaprodi Teknologi Informasi**. Nama terisi otomatis dari dosen pengampu (Saryani, S.Kom., M.TI.). **Periksa ejaan dan gelarnya**, ganti bila perlu. Kosongkan nama bila tidak dipakai.
+5. Ketuk **Simpan**. Pengaturan ini berlaku untuk sertifikat peserta dan panitia.
+6. Lengkapi juga di **Pengaturan**: judul kegiatan dan tanggal pelaksanaan. Selama kosong, sertifikat memakai tulisan "Kegiatan PKM-UNTARA" dan tanggal tidak tampil.
 
----
+### Cek hasil
 
-## 6. Mengecek header, navigasi, hero, footer, dan loading
-
-Cek di HP (iPhone atau Android) dan di laptop.
-
-- [ ] **Header**: logo di kiri, nama sistem di tengah, tombol **Masuk** di kanan, tidak bertabrakan. Nama yang panjang ("Sistem Manajemen PKM UNTARA") dipotong dengan "…" di layar kecil, bukan menimpa tombol.
-- [ ] **Navigasi**:
-  - 12 menu tetap ada dan menu aktif berwarna biru;
-  - di HP, menu bisa digeser ke samping dan halaman tidak ikut bergeser;
-  - di laptop, menu rata tengah.
-- [ ] **Hero**:
-  - di HP lebih pendek, dengan logo kecil di samping keterangan program studi;
-  - di laptop, logo besar di kanan;
-  - tombol **Main game** dan **Lihat materi** berfungsi.
-- [ ] **Footer** hanya tiga baris, rata tengah:
-  - Developed & Designed by **Fatur Rizky Fahriansyah**
-  - Copyright © 2026. All Rights Reserved.
-  - v1.3.1
-
-  Tidak ada logo, judul, atau menu di footer.
-- [ ] **Halaman masuk**:
-  - logo kecil di tengah, kartu tidak memenuhi layar;
-  - tombol **Lihat** ringkas;
-  - **Lupa kata sandi?**, info akses, dan **Kembali ke situs publik** tetap ada;
-  - footer tiga baris.
-- [ ] **Dashboard**:
-  - header tidak menutupi sapaan "Halo, …";
-  - navigasi bawah (Beranda, Tugas, Registrasi, Menu) lebih pendek dan tidak menutupi isi;
-  - footer tiga baris di bawah konten.
-- [ ] **Loading**:
-  - Kunjungan pertama: header, menu, tombol, dan kartu "Jelajahi" langsung tampil. Hanya bagian berdata yang menampilkan garis abu-abu kecil sampai server menjawab. Tidak ada lagi layar kosong.
-  - Kunjungan berikutnya: isi langsung tampil dari data tersimpan, lalu diperbarui diam-diam.
-  - Dashboard yang dibuka ulang langsung menampilkan kerangka dan sapaan.
+- Buka satu sertifikat dan ketuk **PDF**. Periksa: dua logo, kepala "Kelas 3A2 - Program Studi Teknologi Informasi", dua penanda tangan, dan QR di kiri bawah.
+- **Cetak satu lembar uji dan pindai QR-nya dengan HP** sebelum mencetak banyak. Bagian ini belum bisa saya uji dari sini.
+- Jangan menerbitkan sertifikat sungguhan sebelum nama penanda tangan, judul, dan tanggal final. Nomor yang sudah terbit tidak bisa dipakai ulang. Salah ketik nama penerima diperbaiki dengan mencabut lalu menerbitkan ulang.
 
 ---
 
-## 7. Memeriksa integrasi Google Apps Script
+## E. Bila ada masalah
 
-1. Buka URL `API_URL` (`…/exec`) di browser. Harus tampil `"ok":true`, `"version":"1.3.0"`, dan semua `configured` bernilai `true`.
-2. Di dashboard, buka **Uji Sistem → Jalankan semua**. Semua uji harus lulus atau berstatus "cek manual" seperti sebelumnya.
-3. Coba alur nyata yang singkat:
-   - simpan satu pengaturan, lalu kembalikan nilainya;
-   - buka **Keuangan** dan **Registrasi**;
-   - di situs publik, buka **Cek sertifikat** dan **Main game** (halaman PIN tampil).
-4. Perubahan data dari dashboard tampil di situs publik paling lambat ±1 menit (cache server 60 detik), sama seperti sebelumnya. Di perangkat yang sudah pernah membuka situs, isi lama tampil sesaat lalu diganti otomatis.
-
----
-
-## 8. Rollback bila ditemukan masalah
-
-Karena hanya frontend yang berubah, rollback cukup di GitHub. Data dan Apps Script tidak terpengaruh.
-
-1. Buka repo → **Commits**, lalu klik commit `v1.3.1 UI/UX`.
-2. Cara termudah lewat web: buka commit sebelumnya (kode yang dicatat di langkah 1.2), klik **Browse files**, lalu unduh ZIP repo pada titik itu (**Code → Download ZIP**). Unggah ulang isinya seperti bagian 3 dengan pesan commit `rollback ke v1.3.0`.
-   Bila memakai Git di laptop, cukup jalankan `git revert <kode-commit-v1.3.1>` lalu `git push`.
-3. Tunggu tab **Actions** hijau, lalu muat ulang situs dua kali. Footer kembali menampilkan v1.3.0.
-
----
-
-PKM-UNTARA Management System — Copyright (c) 2026 Fatur Rizky Fahriansyah. All rights reserved.
+- **Tampilan atau PDF bermasalah:** di GitHub, buka commit sebelumnya lalu pilih **Revert**. Data tidak terpengaruh.
+- **Backend bermasalah:** di Apps Script, **Deploy → Kelola deployment → pensil → pilih versi sebelumnya → Deploy**. Frontend v1.3.2 tetap berjalan dengan backend lama, hanya dialog logo universitas yang tidak tersimpan.
+- Pengaturan di Google Sheets (sheet `Settings`) bisa dilihat dan diubah langsung bila perlu. Perubahan lewat `setup` tercatat di sheet audit dengan keterangan `migrasi-1.3.2`.

@@ -13,7 +13,7 @@
 var APP = {
   NAME: 'PKM-UNTARA',
   LONG_NAME: 'PKM-UNTARA — Pengabdian Kepada Masyarakat, Universitas Tangerang Raya',
-  VERSION: '1.3.0',
+  VERSION: '1.3.2',
   DEVELOPER: 'Fatur Rizky Fahriansyah',
   COPYRIGHT: 'Copyright (c) 2026 Fatur Rizky Fahriansyah. All rights reserved.',
   TZ: 'Asia/Jakarta'

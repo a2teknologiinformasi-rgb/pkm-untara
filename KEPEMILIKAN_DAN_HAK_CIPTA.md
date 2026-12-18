@@ -59,6 +59,7 @@ Ringkasan berdasarkan UU No. 28 Tahun 2014 tentang Hak Cipta (UUHC):
   - revisi yang Anda minta;
   - konsep induk;
   - pemilihan fitur dan alur.
+- **Logo Universitas Tangerang Raya** (`frontend/assets/img/logo-universitas.png`) milik universitas. Berkas diberikan oleh pengguna untuk dipakai di sertifikat; lisensi proprietary proyek ini tidak berlaku atasnya, dan pemakaiannya mengikuti izin dari universitas.
 - **Pustaka pihak ketiga** (pdf-lib, QRCode for JavaScript) tetap milik pembuatnya dengan lisensi MIT. Lihat `frontend/assets/vendor/THIRD_PARTY_LICENSES.md`. Lisensi proprietary hanya berlaku untuk karya asli Anda.
 
 ---

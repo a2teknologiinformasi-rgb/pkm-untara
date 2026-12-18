@@ -36,7 +36,7 @@ const A = login('081100000001', adminTemp, 'KetuaKuat#2027');
 const divs = ok(call('refs', {}, A)).divisions;
 const div = (n) => divs.find((d) => d.nama === n).id;
 function mk(nama, phone, role, divName) {
-  const r = ok(call('users.create', { nama, phone, role_kode: role, division_id: divName ? div(divName) : '' }, A), 'buat ' + nama);
+  const r = ok(call('users.create', { nama, nim: 'N' + String(phone).replace(/\D/g, '').slice(-8), phone, role_kode: role, division_id: divName ? div(divName) : '' }, A), 'buat ' + nama);
   const token = login(phone, r.tempPassword, 'Sandi#' + phone.slice(-4) + 'xyz');
   const me = ok(call('auth.me', {}, token));
   return { token, userId: me.id, nama };

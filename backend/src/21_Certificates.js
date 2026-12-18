@@ -48,12 +48,18 @@ var Certificates = {
     var eligible = Certificates.eligible(jenis);
     var issued = {};
     Certificates.activeCerts(jenis).forEach(function (c) { issued[c.penerima_id] = c; });
+    var tanpaNim = [];
+    if (jenis === 'panitia') {
+      var nimOf = {}; Db.all('Members').forEach(function (m) { nimOf[m.id] = m.nim; });
+      tanpaNim = eligible.filter(function (e) { return !nimOf[e.id]; }).map(function (e) { return e.nama; });
+    }
     var mismatch = eligible.filter(function (e) { return issued[e.id] && issued[e.id].nama_tercetak !== e.nama; });
     return {
       jenis: jenis,
       memenuhi: eligible.length,
       sudahTerbit: eligible.filter(function (e) { return issued[e.id]; }).length,
       belumTerbit: eligible.filter(function (e) { return !issued[e.id]; }).length,
+      tanpaNim: tanpaNim,
       namaBerubah: mismatch.map(function (e) { return { id: issued[e.id].id, nomor: issued[e.id].nomor, lama: issued[e.id].nama_tercetak, baru: e.nama }; })
     };
   },
@@ -80,14 +86,17 @@ var Certificates = {
     var jenis = data.jenis === 'panitia' ? 'panitia' : 'peserta';
     var extra = {};
     if (jenis === 'peserta') Participants.active().forEach(function (p) { extra[p.id] = { kelas: p.kelas, jurusan: p.jurusan, nomor_peserta: p.nomor_peserta }; });
-    else Crud.refs().members.forEach(function (m) { extra[m.id] = { divisi: m.divisi, jabatan: m.jabatan }; });
+    else {
+      var nimMap = {}; Db.all('Members').forEach(function (mm) { nimMap[mm.id] = mm.nim || ''; });
+      Crud.refs().members.forEach(function (m) { extra[m.id] = { divisi: m.divisi, jabatan: m.jabatan, nim: nimMap[m.id] || '' }; });
+    }
     return Crud.activeRows({ sheet: 'Certificates' }).filter(function (c) { return c.jenis === jenis; })
       .sort(function (a, b) { return a.nomor < b.nomor ? -1 : 1; })
       .map(function (c) {
         var x = extra[c.penerima_id] || {};
         return { id: c.id, nomor: c.nomor, nama: c.nama_tercetak, kode: Certificates.code(c.nomor), status: c.status,
           diterbitkan_at: c.diterbitkan_at, alasan_cabut: c.alasan_cabut, kelas: x.kelas || '', jurusan: x.jurusan || '',
-          nomor_peserta: x.nomor_peserta || '', divisi: x.divisi || '', jabatan: x.jabatan || '' };
+          nomor_peserta: x.nomor_peserta || '', divisi: x.divisi || '', jabatan: x.jabatan || '', nim: x.nim || '' };
       });
   },
 
@@ -109,7 +118,8 @@ var Certificates = {
       penyelenggara: s.penyelenggara || '', mitra: s.mitra || '', lokasi: s.lokasi_mitra || '',
       ttd1_nama: s.penanda_tangan_1_nama || '', ttd1_jabatan: s.penanda_tangan_1_jabatan || '',
       ttd2_nama: s.penanda_tangan_2_nama || '', ttd2_jabatan: s.penanda_tangan_2_jabatan || '',
-      logo_file_id: s.sertifikat_logo_file_id || '', ttd1_file_id: s.sertifikat_ttd1_file_id || '', ttd2_file_id: s.sertifikat_ttd2_file_id || '',
+      perguruan_tinggi: s.perguruan_tinggi || '', program_studi: s.program_studi || '', kelas: s.kelas || '',
+      logo_file_id: s.sertifikat_logo_file_id || '', logo2_file_id: s.sertifikat_logo2_file_id || '', ttd1_file_id: s.sertifikat_ttd1_file_id || '', ttd2_file_id: s.sertifikat_ttd2_file_id || '',
       url_situs: s.url_situs || ''
     };
   },

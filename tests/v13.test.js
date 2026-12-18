@@ -33,7 +33,7 @@ const login = (phone, temp, pw) => {
 };
 const MAIN = login('081100000001', temp0, 'UtamaKuat#2027');
 const mk = (nama, phone, role_kodes, jabatan) => {
-  const r = ok(call('users.create', { nama, phone, role_kodes, jabatan }, MAIN), 'buat ' + nama);
+  const r = ok(call('users.create', { nama, nim: 'N' + String(phone).replace(/\D/g, '').slice(-8), phone, role_kodes, jabatan }, MAIN), 'buat ' + nama);
   return { id: r.id, token: login(phone, r.tempPassword, 'SandiKuat#' + phone.slice(-4)) };
 };
 
@@ -55,7 +55,7 @@ const BEN = mk('Bendahara Uji', '081100000006', ['bendahara'], 'Bendahara');
 
 test('1. Admin (tanpa role Ketua): kelola akun & pengaturan sistem; TIDAK memutuskan keuangan/laporan/identitas kegiatan', () => {
   ok(call('users.list', {}, ADM.token));
-  ok(call('users.create', { nama: 'Dibuat Admin', phone: '081100000010', role_kodes: ['anggota'] }, ADM.token));
+  ok(call('users.create', { nama: 'Dibuat Admin', nim: '20240201', phone: '081100000010', role_kodes: ['anggota'] }, ADM.token));
   ok(call('settings.update', { values: { url_situs: 'https://contoh.github.io/pkm-untara/' } }, ADM.token));
   ok(call('audit.list', {}, ADM.token));
   eq(code(call('settings.update', { values: { judul_kegiatan: 'Judul dari Admin' } }, ADM.token)), 'FORBIDDEN', 'identitas kegiatan = Ketua');
@@ -174,7 +174,7 @@ test('Migrasi v1.2 → v1.3: akun, sandi, sesi dipertahankan; Admin berjabatan K
   ok(c2('auth.changePassword', { oldPassword: t, newPassword: 'LamaKuat#2027' }, l1.token));
   const tok = ok(c2('auth.login', { phone: '081200000001', password: 'LamaKuat#2027' })).token;
   eq(ok(c2('auth.me', {}, tok)).roles[0].nama, 'Ketua/Admin', 'kondisi lama tersimulasi');
-  const r2 = ok(c2('users.create', { nama: 'Admin Kedua', phone: '081200000002', role_kode: 'admin', jabatan: 'Sekretaris' }, tok));
+  const r2 = ok(c2('users.create', { nama: 'Admin Kedua', nim: '20240202', phone: '081200000002', role_kode: 'admin', jabatan: 'Sekretaris' }, tok));
   // Jalankan setup lagi (migrasi)
   env2.state.logs.length = 0;
   S2.setup();
