@@ -3,6 +3,63 @@
 PKM-UNTARA Management System — Copyright (c) 2026 Fatur Rizky Fahriansyah. All rights reserved.
 Seluruh versi di bawah dirancang dan dikembangkan oleh **Fatur Rizky Fahriansyah** (System Designer, Developer & Project Creator).
 
+## 1.3.1 — 18 Desember 2026 (perbaikan UI/UX dan kecepatan tampil; hanya frontend)
+
+Diaudit dari situs yang terpasang di pkm-untara.web.id.
+
+### Masalah yang ditemukan dan penyebabnya
+- **Header publik bertabrakan.** Nama sistem dari Pengaturan ("Sistem Manajemen PKM UNTARA") lebih panjang dari bawaan. Elemen teksnya `white-space: nowrap` tanpa batas lebar, sehingga meluber ke bawah tombol "Masuk panitia".
+- **Navigasi publik besar.** Padding vertikal besar, dan header serta navigasi masing-masing lengket dengan offset hitungan manual.
+- **Hero publik terlalu tinggi di HP.** Logo 150 px ditumpuk di atas teks, padding 36/44 px, dan judul 30 px.
+- **Footer publik panjang dan mengulang** logo, judul, deskripsi, dan menu yang sudah ada di header.
+- **Layar kosong saat dibuka.** Semua halaman publik menunggu `public.content` dari Apps Script (±15 detik saat server "dingin") sebelum menggambar apa pun. Dashboard menunggu `auth.me` sebelum menggambar kerangka. Modul JS dimuat berantai (4 tingkat impor).
+- **Halaman masuk** memakan hampir seluruh layar HP (logo 96 px, padding besar).
+- **Topbar dan navigasi bawah dashboard** lebih tinggi dari yang perlu.
+
+### Perubahan
+- **Header publik:**
+  - logo di kiri, nama sistem proporsional (`clamp`, dipotong "…" bila tidak muat), tombol **Masuk** di kanan;
+  - header dan navigasi dalam satu wadah lengket.
+- **Navigasi publik:** lebih pendek, bisa digeser di HP dan rata tengah di laptop, indikator aktif tetap. Menu ditulis langsung di HTML sehingga tampil seketika.
+- **Hero publik:**
+  - padding dan judul responsif;
+  - di HP memakai logo kecil 40 px di samping keterangan, di laptop logo 180 px di kanan;
+  - fakta kegiatan lebih kecil.
+- **Footer** (publik, halaman masuk, dashboard) hanya tiga baris rata tengah: pengembang, `Copyright © <tahun berjalan>. All Rights Reserved.`, dan versi.
+- **Halaman masuk** lebih kompak:
+  - logo 60 px, judul dan deskripsi lebih kecil;
+  - padding dan jarak berkurang, tombol **Lihat** ringkas;
+  - tinggi kartu mengikuti isi;
+  - semua tautan dan fungsi tetap ada.
+- **Dashboard:**
+  - topbar lebih pendek (tidak menutupi sapaan; diuji dengan `elementFromPoint`);
+  - navigasi bawah 56 px, ikon dan label lebih kecil, ruang bawah konten disesuaikan;
+  - cincin kesiapan lebih kecil di HP.
+- **Kecepatan tampil:**
+  - Situs publik menggambar kerangka segera. Halaman statis (game, cek sertifikat, evaluasi, tentang) tidak menunggu server.
+  - Konten publik terakhir disimpan di perangkat, ditampilkan langsung, lalu diperbarui dari server di latar.
+  - Pengambilan konten dimulai sebelum render pertama dan hanya sekali per kunjungan.
+- **Dashboard tampil cepat:**
+  - kerangka dan sapaan digambar dari data akun di perangkat, lalu sesi diperiksa ulang di latar;
+  - hak akses tetap diputuskan server, dan bila role berubah, tampilan digambar ulang;
+  - ringkasan beranda per sesi tampil dulu lalu diganti data terbaru.
+- **Pemuatan modul dan service worker:**
+  - `modulepreload` untuk semua modul (unduhan paralel, bukan berantai);
+  - service worker didaftarkan setelah halaman tampil;
+  - gambar di luar area awal tetap `loading="lazy"`.
+- `config.js` berisi URL Web App yang dipakai situs. Versi cache service worker `pkm-untara-v1.3.1`.
+
+### Tidak diubah
+- backend, `dist/Code.gs`, database dan struktur spreadsheet;
+- autentikasi, hak akses, integrasi Apps Script dan MPWA;
+- domain, konten kegiatan, logo.
+
+### Uji
+- `tests/visual.test.js` ditambah 9 pemeriksaan:
+  - tata letak di 360, 375, 390, 412, 430, 768, 1366, dan 1920 px. Yang diukur: header tidak bertabrakan meski nama sistem panjang, tinggi navigasi, hero ≤ 62% layar HP, footer tiga baris, kartu masuk, topbar tidak menutupi sapaan, navigasi bawah, dan tanpa geser horizontal;
+  - cepat tampil dengan jawaban server ditunda 4 detik.
+- Hasil: semua uji lama tetap lulus.
+
 ## 1.3.0 — 18 Desember 2026
 
 ### Pemisahan role sistem dan jabatan kepanitiaan

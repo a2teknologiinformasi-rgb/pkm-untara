@@ -641,16 +641,8 @@ body.pub { background-attachment: scroll; }
 .ex-ico { width: 42px; height: 42px; border-radius: 13px; display: grid; place-items: center; margin-bottom: 6px; background: var(--grad-btn); color: #fff; box-shadow: 0 6px 14px rgba(29, 95, 214, .25); }
 .explore-card:nth-child(2n) .ex-ico { background: var(--grad-orange); color: var(--navy-950); box-shadow: 0 6px 14px rgba(254, 146, 10, .28); }
 .explore-card.is-open { border-color: var(--orange); background: linear-gradient(135deg, #fff, var(--orange-soft)); }
-.pub-footer { margin-top: 28px; padding: 28px 16px calc(28px + var(--safe-b)); background: var(--navy-950); color: rgba(255, 255, 255, .78); font-size: 14px; position: relative; }
-.pub-footer::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 4px; background: var(--grad-line); }
-.foot-inner { max-width: 1080px; margin: 0 auto; display: grid; gap: 12px; }
-.foot-brand { display: flex; align-items: center; gap: 12px; }
-.foot-brand img { border-radius: 12px; background: #fff; }
-.foot-brand strong { display: block; color: #fff; font-size: 17px; }
-.foot-brand span { font-size: 13px; opacity: .8; }
-.foot-links { display: flex; gap: 16px; flex-wrap: wrap; }
-.foot-links a { color: #fff; font-weight: 600; text-decoration: none; }
-.foot-links a:hover { color: var(--orange); }
+.pub-footer { margin-top: 20px; padding: 14px 16px calc(14px + var(--safe-b)); background: var(--navy-950); color: rgba(255, 255, 255, .78); position: relative; }
+.pub-footer::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: var(--grad-line); }
 @media (max-width: 420px) { .pub-header .brand-text small { display: none; } }
 
 /* ---------------------------------------------------------------- 8. Komponen modul (dipertahankan dari v1.x, diselaraskan warnanya) */
@@ -867,34 +859,25 @@ dialog .g-podium { color: var(--text); }
 }
 
 /* ===================================================================== 11. Atribusi pengembang & Tentang sistem */
-.credit { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 18px; font-size: 13px; line-height: 1.45; }
-.credit-id { display: flex; flex-direction: column; min-width: 0; }
-.credit-id strong { font-size: 14px; letter-spacing: .02em; }
-.credit-id span { opacity: .75; }
+/* Footer minimalis (v1.3.1): tiga baris rata tengah — pengembang, hak cipta, versi. Sama di publik, masuk, dashboard. */
+.credit { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 2px; font-size: 12.5px; line-height: 1.5; }
 .credit-dev { font-weight: 600; }
-.dev-name { font-weight: 800; text-decoration: none; background: var(--grad-line); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.dev-name:hover { color: transparent; text-decoration: underline; text-decoration-color: var(--orange); }
-.credit-copy { display: flex; flex-wrap: wrap; gap: 4px 10px; opacity: .8; }
-.credit-ver { padding: 0 8px; border-radius: var(--pill); background: rgba(127, 140, 160, .15); font-size: 12px; }
-/* Dashboard: footer ramping di bawah konten */
-.app-footer { max-width: 1180px; margin: 0 auto; padding: 14px 16px calc(var(--nav-h) + var(--safe-b) + 18px); margin-top: -8px; color: var(--muted); }
-.app-footer .credit { border-top: 1px solid var(--border); padding-top: 14px; position: relative; }
-.app-footer .credit::before { content: ""; position: absolute; left: 0; top: -1px; width: 64px; height: 2px; background: var(--grad-line); }
-.app-footer .credit-id strong { color: var(--navy); }
-@media (min-width: 900px) { .app-footer { padding: 12px 32px 22px; margin: -24px 0 0; max-width: none; } }
-/* Halaman masuk: di atas latar navy */
-.auth-footer { position: relative; z-index: 1; width: 100%; max-width: 420px; margin-top: 18px; color: rgba(255, 255, 255, .85); }
-.auth-footer .credit { flex-direction: column; align-items: center; text-align: center; gap: 4px; }
-.auth-footer .credit-id { align-items: center; }
-.auth-footer .credit-copy { justify-content: center; }
-.auth-footer .dev-name { background: linear-gradient(90deg, #fff, #ffc47a); -webkit-background-clip: text; background-clip: text; }
-.auth-footer .credit-ver { background: rgba(255, 255, 255, .14); }
-@media (min-width: 900px) { .auth-footer { max-width: 640px; } .auth-footer .credit { flex-direction: row; justify-content: center; gap: 6px 22px; } .auth-footer .credit-id { flex-direction: row; gap: 8px; } }
-/* Situs publik: baris kredit di footer navy */
-#p-credit { border-top: 1px solid rgba(255, 255, 255, .12); padding-top: 12px; }
-.credit-pub .credit-id { display: none; }
-.credit-pub .dev-name { background: linear-gradient(90deg, #fff, var(--orange)); -webkit-background-clip: text; background-clip: text; }
-.credit-pub .credit-ver { background: rgba(255, 255, 255, .12); }
+.dev-name { font-weight: 800; text-decoration: none; color: var(--orange-700); }
+.dev-name:hover { text-decoration: underline; text-decoration-color: var(--orange); }
+.credit-copy { opacity: .85; }
+.credit-ver-row { margin-top: 3px; }
+.credit-ver { display: inline-block; padding: 1px 8px; border-radius: var(--pill); background: rgba(127, 140, 160, .16); font-size: 11.5px; font-weight: 600; letter-spacing: .02em; }
+/* di latar navy */
+.credit-pub, .credit-auth { color: rgba(255, 255, 255, .82); }
+.credit-pub .dev-name, .credit-auth .dev-name { color: var(--orange); }
+.credit-pub .credit-ver, .credit-auth .credit-ver { background: rgba(255, 255, 255, .12); color: rgba(255, 255, 255, .9); }
+/* dashboard: tipis di bawah konten */
+.app-footer { max-width: 1180px; margin: 0 auto; padding: 10px 16px calc(var(--nav-h) + var(--safe-b) + 12px); color: var(--muted); }
+.app-footer .credit { border-top: 1px solid var(--border); padding-top: 10px; }
+@media (min-width: 900px) { .app-footer { padding: 8px 32px 16px; max-width: none; } }
+/* halaman masuk */
+.auth-footer { position: relative; z-index: 1; width: 100%; max-width: 400px; margin-top: 12px; }
+
 /* Halaman Tentang sistem */
 .about-hero { position: relative; overflow: hidden; display: flex; align-items: center; gap: 18px; padding: 20px; margin-bottom: 14px; border-radius: var(--radius-xl); background: var(--grad-navy); color: #fff; box-shadow: 0 14px 34px rgba(0, 46, 123, .25); }
 .about-hero::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: var(--grad-line); }
@@ -923,3 +906,97 @@ dialog .g-podium { color: var(--text); }
 .role-opt small { color: var(--muted); font-weight: 400; font-size: 12.5px; line-height: 1.35; }
 .org-card.inti { border-top-color: var(--orange); background: linear-gradient(135deg, #fff, var(--orange-soft)); text-align: left; }
 .mb-12 { margin-bottom: 12px; }
+
+/* ===================================================================== 13. v1.3.1 — ringkas & cepat tampil
+   Perbaikan berdasarkan tampilan situs yang sudah dipasang (pkm-untara.web.id):
+   - header publik: nama sistem panjang dari Pengaturan tidak lagi menabrak tombol (min-width:0 + ellipsis);
+   - header + navigasi publik digabung dalam satu wadah lengket (tanpa offset hitungan manual);
+   - hero, navigasi, footer, halaman masuk, topbar & navigasi bawah dashboard dibuat lebih pendek. */
+
+/* --- Header & navigasi publik --- */
+.pub-top { position: sticky; top: 0; z-index: 30; background: rgba(255, 255, 255, .94); border-bottom: 1px solid var(--border); -webkit-backdrop-filter: saturate(1.6) blur(14px); backdrop-filter: saturate(1.6) blur(14px); }
+.pub-header { position: static; display: flex; align-items: center; gap: 10px; padding: calc(var(--safe-t) + 8px) 14px 6px; background: none; border: 0; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.pub-header .brand { flex: 1 1 auto; min-width: 0; gap: 9px; }
+.pub-header .brand-logo { width: 34px; height: 34px; border-radius: 9px; }
+.pub-header .brand-text { min-width: 0; }
+.pub-header .brand-text strong { font-size: clamp(14px, 3.9vw, 17px); line-height: 1.2; overflow: hidden; text-overflow: ellipsis; }
+.pub-header .brand-text small { font-size: 11px; }
+.btn-masuk { flex: none; min-height: 34px; padding: 0 16px; border-radius: 10px; font-size: 14px; }
+@media (max-width: 560px) { .pub-header .brand-text small { display: none; } }
+.pub-nav { position: static; top: auto; gap: 2px; padding: 4px 10px 6px; background: none; border: 0; -webkit-backdrop-filter: none; backdrop-filter: none; scroll-padding: 0 10px; }
+.pub-nav a { padding: 5px 11px; font-size: 13.5px; line-height: 1.35; white-space: nowrap; }
+@media (min-width: 900px) { .pub-header { padding: 10px 24px 6px; } .pub-nav { padding: 2px 20px 8px; justify-content: center; flex-wrap: wrap; overflow: visible; } }
+
+/* --- Hero publik --- */
+.hero { padding: 18px 16px 22px; }
+.hero::after { height: 3px; }
+.hero-grid { gap: 14px; }
+.hero .eyebrow { font-size: 12.5px; gap: 8px; margin-bottom: 8px; line-height: 1.35; }
+.hero-logo-sm { width: 40px; height: 40px; flex: none; filter: drop-shadow(0 4px 10px rgba(0, 0, 0, .25)); }
+.hero h1 { font-size: clamp(22px, 6.2vw, 38px); margin-bottom: 4px; }
+.hero .tema { font-size: clamp(14px, 3.8vw, 17px); margin-bottom: 0; }
+.hero .facts { gap: 6px; margin-top: 12px; }
+.fact { padding: 4px 10px; font-size: 13px; gap: 6px; }
+.fact .ico { width: 14px; height: 14px; }
+.hero-cta { margin-top: 14px; }
+.hero-logo { display: none; }
+@media (min-width: 760px) {
+  .hero { padding: 32px 24px 36px; }
+  .hero-grid { grid-template-columns: minmax(0, 1fr) auto; gap: 32px; }
+  .hero-logo { display: block; }
+  .hero-logo img { width: 180px; height: 180px; }
+  .hero-logo-sm { display: none; }
+}
+.pub-section { padding: 22px 16px; }
+.sec-title { font-size: 21px; margin-bottom: 12px; }
+
+/* --- Skeleton kecil per komponen --- */
+.skeleton.short { width: 55%; }
+.skeleton.on-dark { background: rgba(255, 255, 255, .16); }
+.skeleton.on-dark::after { background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .25), transparent); }
+.skeleton.tall-line { height: 30px; width: 85%; }
+.hero-copy[aria-busy="true"] .skeleton { margin: 8px 0 10px; }
+
+/* --- Halaman masuk: lebih kompak --- */
+.auth-wrap { min-height: 100vh; min-height: 100dvh; padding: calc(var(--safe-t) + 16px) 14px calc(var(--safe-b) + 14px); }
+.auth-card { max-width: 380px; padding: 18px 18px 14px; border-radius: 18px; }
+.auth-brand-c { gap: 0; margin: 0 0 12px; padding-bottom: 10px; }
+.auth-brand-c::after { width: 40px; margin-left: -20px; height: 2px; }
+.auth-logo-c { width: 60px; height: 60px; margin-bottom: 4px; }
+.auth-brand-c strong { font-size: 16.5px; }
+.auth-brand-c span { font-size: 11.5px; line-height: 1.35; }
+.auth-card h1 { font-size: 19px; margin-bottom: 2px; }
+.auth-card h1 + p.muted { font-size: 13px; margin-bottom: 12px; }
+.auth-card .field { margin-bottom: 10px; }
+.auth-card .field label { font-size: 13.5px; margin-bottom: 4px; }
+.auth-card input { min-height: 44px; padding: 8px 12px; }
+.auth-card .btn.block { min-height: 44px; }
+.auth-card .pw-wrap input { padding-right: 64px; }
+.pw-toggle { min-height: 30px; padding: 0 8px; font-size: 13px; right: 5px; }
+.auth-card p.center.mt-16 { margin: 10px 0 0; font-size: 14px; }
+.auth-note { margin: 10px 0 6px; padding: 8px 10px; font-size: 12.5px; }
+.auth-card .center.small.mb-0 { font-size: 13px; }
+.auth-card .steps { margin-bottom: 12px; }
+@media (min-width: 900px) { .auth-card { padding: 22px 24px 16px; } }
+
+/* --- Dashboard: topbar & navigasi bawah lebih pendek --- */
+:root { --nav-h: 56px; }
+.topbar { gap: 10px; padding: calc(var(--safe-t) + 6px) 12px 6px; box-shadow: 0 2px 10px rgba(0, 25, 70, .16); }
+.topbar .brand-logo { width: 30px; height: 30px; border-radius: 8px; }
+.topbar .brand-text strong { font-size: 15px; }
+.topbar .brand-text small { font-size: 10.5px; }
+.bell { min-width: 38px; min-height: 38px; border-radius: 11px; }
+.bell .ico { width: 20px; height: 20px; }
+.avatar.sm { width: 32px; height: 32px; font-size: 12px; }
+.user-chip { min-height: 38px; }
+main.content { scroll-margin-top: 60px; }
+.bottom-nav { padding: 0 4px var(--safe-b); }
+.bottom-nav a, .bottom-nav button { gap: 1px; font-size: 11px; min-height: 40px; }
+.bottom-nav .ib { width: 46px; height: 26px; }
+.bottom-nav .ico { width: 20px; height: 20px; }
+.bottom-nav .active::before { height: 2.5px; }
+@media (min-width: 900px) { .topbar { padding: 6px 28px; } .page-title strong { font-size: 17px; } }
+.dash-hero { padding: 18px 18px; }
+@media (max-width: 520px) { .dash-hero { padding: 16px 14px; } .dash-hero h1 { font-size: 21px; } .dash-hero .hero-sub { font-size: 13.5px; } .ring-wrap { width: 72px; height: 72px; } .dash-hero-main { padding-right: 78px; } .dash-hero .hero-actions { margin-right: -78px; } }
+.toast-host { bottom: calc(var(--nav-h) + var(--safe-b) + 10px); }
+@media (min-width: 900px) { .toast-host { bottom: 24px; } }

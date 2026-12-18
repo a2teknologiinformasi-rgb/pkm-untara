@@ -27,7 +27,7 @@ const PUB_PAGES = ['beranda', 'tim', 'informasi', 'materi', 'game', 'kuis', 'gal
 const PW = 'KetuaVisual#2027';
 
 (async () => {
-  const { server, env } = await start(8790);
+  const { server, env, net } = await start(8790);
   const base = 'http://localhost:8790';
   const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
   const errors = [];
@@ -142,13 +142,15 @@ const PW = 'KetuaVisual#2027';
     const has = async (sel, where) => {
       const t = await p.textContent(sel);
       assert(t.includes('Developed & Designed by') && t.includes(DEV), where + ': nama pengembang');
-      assert(t.includes(`© ${year} ${DEV}. All Rights Reserved.`), where + ': © tahun berjalan ' + year);
+      assert(t.includes(`Copyright © ${year}. All Rights Reserved.`), where + ': © tahun berjalan ' + year);
+      assert(t.includes('v1.3.1'), where + ': versi');
+      assert(!/Tentang sistem|Masuk panitia|Cek sertifikat|Sistem Manajemen Pengabdian/.test(t), where + ': footer tanpa menu/judul berulang');
     };
     await p.goto(base + '/#/beranda'); await p.waitForSelector('.hero h1'); await has('.pub-footer', 'situs publik');
     await p.goto(base + '/#/sertifikat'); await p.waitForSelector('#vf'); await has('.pub-footer', 'cek sertifikat');
     await p.goto(base + '/#/tentang'); await p.waitForSelector('.about-hero');
     const pubAbout = await p.textContent('#p-main');
-    assert(pubAbout.includes('Developer') && pubAbout.includes(DEV) && pubAbout.includes('System Designer & Developer') && pubAbout.includes('PKM-UNTARA Management System') && pubAbout.includes('1.3.0'), 'Tentang sistem (publik)');
+    assert(pubAbout.includes('Developer') && pubAbout.includes(DEV) && pubAbout.includes('System Designer & Developer') && pubAbout.includes('PKM-UNTARA Management System') && pubAbout.includes('1.3.1'), 'Tentang sistem (publik)');
     await p.screenshot({ path: path.join(OUT, 'iphone-tentang-publik.png'), fullPage: true });
     await p.goto(base + '/app/'); await p.waitForSelector('#phone'); await has('.auth-footer', 'halaman masuk');
     await p.screenshot({ path: path.join(OUT, 'iphone-masuk-footer.png'), fullPage: true });
@@ -169,7 +171,7 @@ const PW = 'KetuaVisual#2027';
     assert(card.includes('Belum memiliki akun? Hubungi Administrator PKM-UNTARA untuk mendapatkan akses.'), 'teks akses');
     assert(!/Ketua\/Admin|Ketua atau Admin|Daftar akun|Buat akun/i.test(card), 'tanpa role gabungan/pendaftaran');
     const logo = await p.$eval('.auth-logo-c', (e) => { const r = e.getBoundingClientRect(); const c = e.closest('.auth-card').getBoundingClientRect(); return { w: r.width, center: Math.abs((r.left + r.width / 2) - (c.left + c.width / 2)) }; });
-    assert(logo.w >= 72 && logo.w <= 110 && logo.center < 2, 'logo kecil-sedang & di tengah: ' + JSON.stringify(logo));
+    assert(logo.w >= 52 && logo.w <= 72 && logo.center < 2, 'logo kecil & di tengah: ' + JSON.stringify(logo));
     await p.screenshot({ path: path.join(OUT, 'iphone-masuk-v13.png') });
     await login(p, false);
     const me = await p.evaluate(() => JSON.parse(localStorage.getItem('pkm.user')));
@@ -182,6 +184,97 @@ const PW = 'KetuaVisual#2027';
     await p.goto(base + '/app/#/pengguna'); await p.waitForSelector('#list .list-item');
     await p.click('[data-edit]'); await p.waitForSelector('.role-set');
     await p.screenshot({ path: path.join(OUT, 'iphone-ubah-akun-v13.png') });
+    await ctx.close();
+  });
+
+  // ---------------------------------------------------------------- v1.3.1: tata letak ringkas & cepat tampil
+  const LAYOUT = [['android-360', 360, 780, true], ['iphone-375', 375, 812, true], ['iphone-390', 390, 844, true], ['android-412', 412, 915, true],
+    ['iphone-430', 430, 932, true], ['tablet-768', 768, 1024, true], ['laptop-1366', 1366, 800, false], ['desktop-1920', 1920, 1080, false]];
+  // Sama seperti situs yang terpasang: nama sistem panjang dari Pengaturan (penyebab header bertabrakan di v1.3.0).
+  env.sandbox.Settings.set('nama_sistem', 'Sistem Manajemen PKM UNTARA', 'uji');
+  env.sandbox.PublicSite.invalidate();
+  for (const [tag, w, h, mobile] of LAYOUT) {
+    await step(`Tata letak ${tag}: header tidak bertabrakan, navigasi/hero/footer ringkas, login & dashboard proporsional`, async () => {
+      const ctx = await browser.newContext({ viewport: { width: w, height: h }, isMobile: mobile && w < 700, hasTouch: mobile, deviceScaleFactor: 2 });
+      const p = await ctx.newPage(); watch(p, tag);
+      await p.goto(base + '/#/beranda'); await p.waitForSelector('.hero h1'); await p.waitForTimeout(450);
+      const m = await p.evaluate(() => {
+        const r = (s) => { const e = document.querySelector(s); return e ? e.getBoundingClientRect() : null; };
+        return { brand: r('.pub-header .brand-text'), btn: r('.btn-masuk'), header: r('.pub-header'), nav: r('.pub-nav'), hero: r('.hero'), footer: r('.pub-footer'),
+          btnText: document.querySelector('.btn-masuk').textContent.trim(), footText: document.querySelector('.pub-footer').innerText,
+          overflow: document.documentElement.scrollWidth > window.innerWidth + 1, nameClip: (() => { const e = document.querySelector('#p-nama'); return e.scrollWidth > e.clientWidth + 1 ? 'terpotong-ellipsis' : 'utuh'; })() };
+      });
+      assert(m.btnText === 'Masuk', 'tombol: ' + m.btnText);
+      assert(m.brand.right <= m.btn.left - 4, `nama sistem menabrak tombol (${Math.round(m.brand.right)} > ${Math.round(m.btn.left)})`);
+      assert(m.header.height <= 60, 'tinggi header ' + m.header.height);
+      if (w < 900) assert(m.nav.height <= 44, 'tinggi navigasi ' + m.nav.height);
+      if (w < 760) assert(m.hero.height <= h * 0.62, `hero ${Math.round(m.hero.height)}px > 62% layar`);
+      assert(m.footer.height <= 130, 'tinggi footer ' + m.footer.height);
+      assert(m.footText.split('\n').filter((x) => x.trim()).length === 3, 'footer 3 baris: ' + JSON.stringify(m.footText));
+      assert(!m.overflow, 'geser horizontal di beranda publik');
+      await p.screenshot({ path: path.join(OUT, `v131-${tag}-publik.png`) });
+      // Halaman masuk (konteks baru tanpa sesi)
+      const c2 = await browser.newContext({ viewport: { width: w, height: h }, isMobile: mobile && w < 700, hasTouch: mobile, deviceScaleFactor: 2 });
+      const q = await c2.newPage(); watch(q, tag + '-masuk');
+      await q.goto(base + '/app/'); await q.waitForSelector('#phone'); await q.waitForTimeout(500);
+      const lg = await q.evaluate(() => {
+        const c = document.querySelector('.auth-card').getBoundingClientRect(); const l = document.querySelector('.auth-logo-c').getBoundingClientRect();
+        return { cardH: c.height, cardW: c.width, logo: l.width, foot: document.querySelector('.auth-footer').innerText, overflow: document.documentElement.scrollWidth > window.innerWidth + 1 };
+      });
+      assert(lg.logo <= 64, 'logo login ' + lg.logo);
+      assert(lg.cardH <= Math.min(h - 60, 620), `kartu login terlalu tinggi ${Math.round(lg.cardH)}`);
+      assert(lg.cardW <= 380 && lg.cardW >= Math.min(320, w - 40), 'lebar kartu ' + lg.cardW);
+      assert(lg.foot.split('\n').filter((x) => x.trim()).length === 3 && !/Sistem Manajemen|PKM-UNTARA\n/.test(lg.foot), 'footer login: ' + JSON.stringify(lg.foot));
+      assert(!lg.overflow, 'geser horizontal di halaman masuk');
+      await q.screenshot({ path: path.join(OUT, `v131-${tag}-masuk.png`) });
+      await c2.close();
+      // Dashboard
+      await login(p, false); await p.waitForSelector('.dash-hero h1'); await p.waitForTimeout(500);
+      const d = await p.evaluate(() => {
+        const tb = document.querySelector('.topbar').getBoundingClientRect(); const h1 = document.querySelector('.dash-hero h1').getBoundingClientRect();
+        const bn = document.querySelector('.bottom-nav'); const bnr = bn.getBoundingClientRect();
+        const hit = document.elementFromPoint(h1.left + 10, h1.top + h1.height / 2);
+        const main = document.querySelector('#main'); const footer = document.querySelector('#app-footer');
+        return { tbH: tb.height, covered: !(hit && hit.closest('.dash-hero')), bnH: getComputedStyle(bn).display === 'none' ? 0 : bnr.height,
+          footClear: getComputedStyle(bn).display === 'none' || parseFloat(getComputedStyle(footer).paddingBottom) >= bnr.height, overflow: document.documentElement.scrollWidth > window.innerWidth + 1 };
+      });
+      assert(d.tbH <= 56, 'tinggi topbar ' + d.tbH);
+      assert(!d.covered, 'sapaan tertutup header');
+      assert(d.bnH <= 58, 'tinggi navigasi bawah ' + d.bnH);
+      assert(d.footClear, 'konten/footer tertutup navigasi bawah');
+      assert(!d.overflow, 'geser horizontal di dashboard');
+      await p.screenshot({ path: path.join(OUT, `v131-${tag}-dashboard.png`) });
+      await ctx.close();
+    });
+  }
+
+  await step('Cepat tampil: kerangka publik & dashboard muncul sebelum jawaban server (server ditunda 4 detik)', async () => {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    const p = await ctx.newPage(); watch(p, 'cepat');
+    await login(p, false);                         // simpan data akun di perangkat
+    net.apiDelayMs = 4000;
+    const t0 = Date.now();
+    await p.goto(base + '/#/beranda');
+    await p.waitForSelector('.pub-nav a', { timeout: 1500 });
+    assert((await p.$$('.pub-nav a')).length === 12, 'navigasi lengkap langsung tampil');
+    assert(await p.isVisible('.btn-masuk') && await p.isVisible('.pub-footer'), 'header & footer langsung tampil');
+    // kunjungan pertama di konteks ini: konten tersimpan sudah ada dari login? (belum) -> skeleton kecil + kartu Jelajahi statis
+    assert(await p.isVisible('.explore-card') || await p.isVisible('.hero h1'), 'isi utama terlihat sebelum server menjawab');
+    assert(Date.now() - t0 < 2500, 'kerangka publik ' + (Date.now() - t0) + ' ms');
+    await p.waitForSelector('.hero h1', { timeout: 10000 });     // konten server menyusul
+    const t1 = Date.now();
+    await p.goto(base + '/#/tim');                                 // kunjungan berikutnya: dari konten tersimpan
+    await p.waitForSelector('.pub-section h2', { timeout: 1500 });
+    assert(!(await p.$('.pub-section .skeleton')), 'halaman berdata langsung dari konten tersimpan');
+    const t2 = Date.now();
+    await p.goto(base + '/app/#/beranda');
+    await p.waitForSelector('.dash-hero h1', { timeout: 2000 });   // dari data akun di perangkat, sebelum auth.me
+    assert((await p.textContent('.dash-hero h1')).startsWith('Halo, '), 'sapaan langsung tampil');
+    assert(await p.isVisible('.bottom-nav') && await p.isVisible('.topbar'), 'kerangka dashboard langsung tampil');
+    assert(Date.now() - t2 < 3000, 'kerangka dashboard ' + (Date.now() - t2) + ' ms');
+    net.apiDelayMs = 0;
+    await p.waitForSelector('#main:not([aria-busy])', { timeout: 15000 });
+    console.log(`      waktu kerangka (server ditunda 4 dtk): publik <${2500} ms, tim dari cache ${t2 - t1} ms`);
     await ctx.close();
   });
 

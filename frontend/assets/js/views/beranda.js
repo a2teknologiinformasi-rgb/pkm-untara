@@ -33,9 +33,31 @@ function stat(tone, ico, num, label, { count, fmt, href } = {}) {
 const card = (title, ico, body, more = '') =>
   `<section class="card dash-card"><header class="card-head"><span class="card-ico">${icon(ico)}</span><h2>${esc(title)}</h2>${more}</header>${body}</section>`;
 
+const dashKey = (u) => 'pkm.dash.' + u.id;
+
+/**
+ * Beranda tampil bertahap: sapaan langsung dari data akun, lalu ringkasan terakhir sesi ini (bila ada),
+ * lalu data terbaru dari server menggantikannya. Angka yang ditampilkan selalu berasal dari server.
+ */
 export async function beranda(main, ctx) {
-  main.innerHTML = '<div class="skeleton hero-skel"></div><div class="stat-grid"><div class="skeleton tall"></div><div class="skeleton tall"></div><div class="skeleton tall"></div><div class="skeleton tall"></div></div>';
+  const u = ctx.user;
+  let shown = false;
+  try {
+    const c = JSON.parse(sessionStorage.getItem(dashKey(u)) || 'null');
+    if (c) { render(main, ctx, c, false); shown = true; }
+  } catch { /* abaikan */ }
+  if (!shown) {
+    main.innerHTML = `<section class="dash-hero"><div class="dash-hero-main"><p class="eyebrow">${icon('calendar')}${esc(todayLabel())}</p>
+      <h1>Halo, ${esc(u.nama)}</h1><p class="hero-sub">${esc(identityLine(u))}</p><div class="skeleton on-dark short"></div></div></section>
+      <div class="stat-grid"><div class="skeleton tall"></div><div class="skeleton tall"></div><div class="skeleton tall"></div><div class="skeleton tall"></div></div>`;
+  }
   const d = await api('dashboard.summary');
+  try { sessionStorage.setItem(dashKey(u), JSON.stringify(d)); } catch { /* abaikan */ }
+  if (!main.isConnected) return;
+  render(main, ctx, d, !shown);
+}
+
+function render(main, ctx, d, animate) {
   const u = ctx.user;
   const k = d.kegiatan;
   const ks = d.kesiapan;
@@ -116,5 +138,5 @@ export async function beranda(main, ctx) {
 
       ${d.aktivitas ? card('Aktivitas terbaru', 'activity', `<ul class="list feed">${d.aktivitas.map((a) => `<li class="list-item"><div class="row"><span class="small strong">${esc(a.aksi.replace(/_/g, ' '))}</span><span class="meta">${esc(dateTime(a.waktu))}</span></div><div class="meta">${esc(a.nama || 'Sistem')}${a.ringkasan ? ' · ' + esc(a.ringkasan) : ''}</div></li>`).join('') || '<li class="empty small">Belum ada aktivitas.</li>'}</ul>`) : ''}
     </div>`;
-  countUp(main);
+  if (animate) countUp(main);
 }

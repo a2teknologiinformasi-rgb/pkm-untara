@@ -1,4 +1,6 @@
-# Panduan Deploy Lengkap — PKM-UNTARA v1.3.0
+# Panduan Instalasi dari Nol — PKM-UNTARA
+
+> Untuk **memperbarui situs yang sudah terpasang** (pkm-untara.web.id), pakai `PANDUAN_DEPLOY_TERBARU.md`. Dokumen ini hanya untuk memasang sistem di akun Google/GitHub yang baru.
 
 PKM-UNTARA — Sistem Manajemen Pengabdian Kepada Masyarakat, Universitas Tangerang Raya. Developed & Designed by Fatur Rizky Fahriansyah. Copyright (c) 2026 Fatur Rizky Fahriansyah. All rights reserved.
 

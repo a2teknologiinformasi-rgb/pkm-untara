@@ -8,7 +8,7 @@ Copyright (c) 2026 Fatur Rizky Fahriansyah. All rights reserved. Lihat [`LICENSE
 Pelaksana kegiatan: Mahasiswa Kelas 3A2 Program Studi Teknologi Informasi, Universitas Tangerang Raya.
 Mitra: SMKS Gyokai Kompeten Indonesia, Jeungjing, Cisoka, Kabupaten Tangerang.
 
-**Status:** v1.3.0 (role sistem Admin dan Ketua terpisah dari jabatan kepanitiaan). Semua modul sudah dibangun, identitas dan tampilan baru sudah diterapkan, dan semua uji lokal lulus. Langkah berikutnya: deploy dan Uji Sistem di Google sungguhan. Lihat [`PROJECT_STATUS.md`](PROJECT_STATUS.md) dan [`AUDIT_DAN_REKOMENDASI.md`](AUDIT_DAN_REKOMENDASI.md).
+**Status:** frontend v1.3.1, backend v1.3.0. Terpasang di https://pkm-untara.web.id. Semua modul sudah dibangun, identitas dan tampilan baru sudah diterapkan, dan semua uji lokal lulus. Langkah berikutnya: deploy dan Uji Sistem di Google sungguhan. Lihat [`PROJECT_STATUS.md`](PROJECT_STATUS.md) dan [`AUDIT_DAN_REKOMENDASI.md`](AUDIT_DAN_REKOMENDASI.md).
 
 ## Fitur
 
@@ -32,7 +32,8 @@ Mitra: SMKS Gyokai Kompeten Indonesia, Jeungjing, Cisoka, Kabupaten Tangerang.
 
 ## Mulai
 
-- **Deploy dari awal sampai uji: [`PANDUAN_DEPLOY.md`](PANDUAN_DEPLOY.md)**
+- **Memperbarui situs yang sudah terpasang: [`PANDUAN_DEPLOY_TERBARU.md`](PANDUAN_DEPLOY_TERBARU.md)**
+- Instalasi dari nol (proyek baru): [`PANDUAN_DEPLOY.md`](PANDUAN_DEPLOY.md)
 - Arsitektur: [`TECHNICAL_ARCHITECTURE.md`](TECHNICAL_ARCHITECTURE.md)
 - Database: [`DATABASE_SCHEMA.md`](DATABASE_SCHEMA.md)
 - Rencana: [`DEVELOPMENT_ROADMAP.md`](DEVELOPMENT_ROADMAP.md) · Perubahan: [`CHANGELOG.md`](CHANGELOG.md)

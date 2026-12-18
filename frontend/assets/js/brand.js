@@ -17,7 +17,7 @@ export const BRAND = {
   systemLong: 'Sistem Manajemen Pengabdian Kepada Masyarakat',
   project: 'PKM-UNTARA Management System',
   institution: 'Universitas Tangerang Raya',
-  version: '1.3.0',
+  version: '1.3.1',
   developedSince: 2026,
   developer: {
     name: 'Fatur Rizky Fahriansyah',
@@ -31,17 +31,21 @@ export function copyrightYear() {
   return Number(new Intl.DateTimeFormat('en', { timeZone: 'Asia/Jakarta', year: 'numeric' }).format(new Date()));
 }
 
-export const copyrightText = () => `© ${copyrightYear()} ${BRAND.developer.name}. All Rights Reserved.`;
+/** Baris hak cipta footer (format final): "Copyright © <tahun berjalan>. All Rights Reserved." */
+export const copyrightText = () => `Copyright © ${copyrightYear()}. All Rights Reserved.`;
+/** Pemberitahuan lengkap dengan nama pemegang hak cipta (halaman Tentang sistem). */
+export const ownerCopyright = () => `© ${copyrightYear()} ${BRAND.developer.name}. All Rights Reserved.`;
 
 /**
- * Footer atribusi. variant: 'app' (dashboard), 'auth' (halaman masuk, di atas latar navy), 'pub' (situs publik).
- * aboutHref: tautan ke halaman Tentang sistem.
+ * Footer minimalis yang sama di situs publik, halaman masuk, dan dashboard. Tiga baris, rata tengah:
+ *   Developed & Designed by <nama>  /  Copyright © <tahun>. All Rights Reserved.  /  v<versi>
+ * variant hanya mengatur warna: 'pub' & 'auth' (latar navy), 'app' (latar terang).
  */
 export function creditFooter(variant = 'app', aboutHref = '#/tentang') {
   return `<div class="credit credit-${variant}">
-    <div class="credit-id"><strong>${esc(BRAND.system)}</strong><span>${esc(BRAND.systemLong)} · ${esc(BRAND.institution)}</span></div>
     <div class="credit-dev">Developed &amp; Designed by <a href="${esc(aboutHref)}" class="dev-name">${esc(BRAND.developer.name)}</a></div>
-    <div class="credit-copy"><span data-copyright>${esc(copyrightText())}</span><span class="credit-ver">v${esc(BRAND.version)}</span></div>
+    <div class="credit-copy" data-copyright>${esc(copyrightText())}</div>
+    <div class="credit-ver-row"><span class="credit-ver">v${esc(BRAND.version)}</span></div>
   </div>`;
 }
 
@@ -61,6 +65,7 @@ export const TECH = [
 ];
 
 export const RELEASES = [
+  ['1.3.1', 'Desember 2026', 'Tampilan dirapikan: header ringkas dengan tombol Masuk, navigasi lebih kecil, hero lebih pendek, footer tiga baris, halaman masuk dan navigasi bawah lebih kompak; halaman tampil lebih cepat (kerangka langsung muncul, konten tersimpan di perangkat diperbarui di latar).'],
   ['1.3.0', 'Desember 2026', 'Role sistem dipisah dari jabatan kepanitiaan: Admin (pengelola sistem) dan Ketua (pemimpin kegiatan) menjadi dua role dengan izin masing-masing; satu orang boleh memegang beberapa role; halaman masuk dirapikan dengan logo di tengah.'],
   ['1.2.0', 'Desember 2026', 'Identitas baru PKM-UNTARA dan logo resmi; design system navy-orange; dashboard, sidebar, dan situs publik baru; animasi ringan; kartu "Tugas saya"; batas permintaan global; peringatan kunci soal game; atribusi pengembang dan halaman Tentang sistem.'],
   ['1.1.0', 'Desember 2026', 'Game kuis live (gaya Kahoot) dan mandiri (gaya Quizizz) dengan papan peringkat, permainan latihan, roda undian.'],
@@ -90,7 +95,7 @@ export function aboutHtml({ serverVersion = '', titleTag = 'h1' } = {}) {
       <section class="card dev-card"><h2>Informasi pengembang</h2>
         <dl class="kv"><dt>Developer</dt><dd><strong>${esc(d.name)}</strong></dd><dt>Role</dt><dd>${esc(d.roleShort)}</dd>
           <dt>Peran proyek</dt><dd>${esc(d.role)}</dd><dt>Project</dt><dd>${esc(BRAND.project)}</dd><dt>Tahun pengembangan</dt><dd>${BRAND.developedSince}</dd></dl>
-        <p class="small muted mt-16 mb-0" data-copyright>${esc(copyrightText())}</p>
+        <p class="small muted mt-16 mb-0">${esc(ownerCopyright())}</p>
         <p class="small muted mb-0">Kode sumber bersifat proprietary (all rights reserved). Dilarang memperbanyak, menyebarluaskan, memanfaatkan secara komersial, atau mengaku sebagai pembuat tanpa izin tertulis pemegang hak cipta, kecuali sebagaimana diizinkan oleh hukum yang berlaku.</p></section>
     </div>
     <section class="card"><h2>Teknologi yang digunakan</h2><dl class="kv tech">${TECH.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl></section>

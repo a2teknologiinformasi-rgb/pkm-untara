@@ -21,16 +21,52 @@ const PAGES = [
   ['beranda', 'Beranda'], ['tim', 'Tim pelaksana'], ['informasi', 'Informasi kegiatan'], ['materi', 'Materi & video'],
   ['game', 'Main game'], ['kuis', 'Kuis & permainan'], ['galeri', 'Dokumentasi'], ['evaluasi', 'Evaluasi'], ['sertifikat', 'Cek sertifikat'], ['laporan', 'Laporan'], ['kontak', 'Kontak'], ['tentang', 'Tentang sistem']
 ];
-let content = null;
+let content = null;      // konten publik terbaru di memori
+let fresh = null;        // janji pengambilan konten dari server (sekali per kunjungan)
+const CACHE_KEY = 'pkm.pubContent';
+// Halaman yang tidak butuh konten publik untuk tampil (datanya diambil sendiri atau statis).
+const STATIC_PAGES = ['game', 'sertifikat', 'evaluasi', 'tentang'];
+// Halaman tanpa isian pengguna: aman digambar ulang saat konten terbaru datang.
+const REDRAW_PAGES = ['beranda', 'tim', 'informasi', 'materi', 'galeri', 'laporan', 'kontak'];
 
 const thumb = (id) => `https://drive.google.com/thumbnail?id=${encodeURIComponent(id)}&sz=w1000`;
 const driveView = (id) => `https://drive.google.com/file/d/${encodeURIComponent(id)}/view`;
 
-async function load() {
-  if (content) return content;
-  if (!apiUrl()) throw new Error('Situs sedang disiapkan.');
-  content = await api('public.content', {}, { token: null });
-  return content;
+/** Konten terakhir yang tersimpan di perangkat (ditampilkan langsung, lalu diperbarui dari server). */
+function cached() {
+  try { const c = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null'); return c && c.data && c.data.settings ? c.data : null; } catch { return null; }
+}
+
+/** Ambil konten dari server sekali per kunjungan; dipanggil sedini mungkin agar berjalan paralel dengan render. */
+function fetchFresh() {
+  if (fresh) return fresh;
+  if (!apiUrl()) { fresh = Promise.reject(new Error('Situs sedang disiapkan.')); fresh.catch(() => {}); return fresh; }
+  fresh = api('public.content', {}, { token: null }).then((data) => {
+    const changed = !content || JSON.stringify(content) !== JSON.stringify(data);
+    content = data;
+    try { localStorage.setItem(CACHE_KEY, JSON.stringify({ at: Date.now(), data })); } catch { /* penyimpanan penuh: abaikan */ }
+    return { data, changed };
+  });
+  fresh.catch(() => {});
+  return fresh;
+}
+
+function applyHeader(c) {
+  const nama = c.settings.nama_sistem || 'PKM-UNTARA';
+  document.title = c.settings.judul_kegiatan ? `${c.settings.judul_kegiatan} · ${nama}` : `${nama} · Pengabdian Kepada Masyarakat ${c.settings.perguruan_tinggi || 'Universitas Tangerang Raya'}`;
+  el('p-nama').textContent = nama;
+}
+
+/** Kerangka halaman saat konten belum pernah dimuat di perangkat ini: judul langsung tampil, isi berupa skeleton kecil. */
+function placeholder(page) {
+  const label = (PAGES.find(([id]) => id === page) || [])[1] || 'PKM-UNTARA';
+  const lines = '<div class="skeleton"></div><div class="skeleton short"></div><div class="skeleton"></div>';
+  if (page !== 'beranda') return section(label, lines);
+  return `<section class="hero"><div class="hero-deco" aria-hidden="true"></div><div class="inner hero-grid">
+    <div class="hero-copy" aria-busy="true"><div class="skeleton on-dark short"></div><div class="skeleton on-dark tall-line"></div><div class="skeleton on-dark"></div>
+      <div class="btn-row hero-cta"><a class="btn accent" href="#/game">${icon('game')}Main game</a><a class="btn glass" href="#/materi">${icon('book')}Lihat materi</a></div></div>
+    <div class="hero-logo"><img src="assets/img/logo-pkm-untara.png" alt="" width="260" height="260"></div></div></section>` +
+    section('Jelajahi', exploreHtml(null), 'Untuk peserta & pengunjung');
 }
 
 function nav(active) {
@@ -43,13 +79,13 @@ function hero(s) {
   const facts = [[ 'calendar', s.tanggal_kegiatan ? longDate(s.tanggal_kegiatan) : 'Tanggal belum ditetapkan'], ['school', s.mitra], ['pin', s.lokasi_mitra]].filter((f) => f[1]);
   return `<section class="hero"><div class="hero-deco" aria-hidden="true"></div><div class="inner hero-grid">
     <div class="hero-copy">
-      <p class="eyebrow">${esc([s.program_studi, s.kelas ? 'Kelas ' + s.kelas : '', s.perguruan_tinggi].filter(Boolean).join(' · '))}</p>
+      <p class="eyebrow"><img class="hero-logo-sm" src="assets/img/logo-mark.png" alt="" width="40" height="40">${esc([s.program_studi, s.kelas ? 'Kelas ' + s.kelas : '', s.perguruan_tinggi].filter(Boolean).join(' · '))}</p>
       <h1>${esc(s.judul_kegiatan || 'Judul kegiatan belum ditetapkan')}</h1>
       ${s.tema_kegiatan ? `<p class="tema">Tema: ${esc(s.tema_kegiatan)}</p>` : '<p class="tema">Pengabdian Kepada Masyarakat — Universitas Tangerang Raya</p>'}
       <div class="facts">${facts.map(([ico, f]) => `<span class="fact">${icon(ico)}${esc(f)}</span>`).join('')}</div>
       <div class="btn-row hero-cta"><a class="btn accent" href="#/game">${icon('game')}Main game</a><a class="btn glass" href="#/materi">${icon('book')}Lihat materi</a></div>
     </div>
-    <div class="hero-logo"><img src="assets/img/logo-pkm-untara.png" alt="Logo PKM-UNTARA, Pengabdian Kepada Masyarakat Universitas Tangerang Raya" width="260" height="260"></div>
+    <div class="hero-logo"><img src="assets/img/logo-pkm-untara.png" alt="Logo PKM-UNTARA, Pengabdian Kepada Masyarakat Universitas Tangerang Raya" width="260" height="260" fetchpriority="high"></div>
   </div></section>`;
 }
 
@@ -64,6 +100,11 @@ const EXPLORE = [
   ['sertifikat', 'award', 'Cek sertifikat', 'Pastikan keaslian sertifikat lewat QR.']
 ];
 
+function exploreHtml(c) {
+  const open = !!(c && c.evaluasiDibuka);
+  return `<div class="explore">${EXPLORE.map(([id, ico, t, d]) => `<a class="explore-card${id === 'evaluasi' && open ? ' is-open' : ''}" href="#/${id}"><span class="ex-ico">${icon(ico)}</span><strong>${esc(t)}</strong><span>${esc(id === 'evaluasi' && open ? 'Formulir sedang dibuka — isi sekarang.' : d)}</span>${icon('arrow')}</a>`).join('')}</div>`;
+}
+
 const VIEWS = {
   beranda(c) {
     const s = c.settings;
@@ -73,7 +114,7 @@ const VIEWS = {
       section('Tentang kegiatan', `<div class="about-grid"><div class="about-text card"><h3>${icon('target')}Tujuan</h3><p class="${s.tujuan_kegiatan ? '' : 'muted'} mb-0">${esc(s.tujuan_kegiatan || 'Tujuan kegiatan akan diumumkan.')}</p>
         ${s.penyelenggara ? `<p class="small muted mt-16 mb-0">Diselenggarakan oleh ${esc(s.penyelenggara)}.</p>` : ''}</div>
         <div class="info-grid">${info.map(([ico, k, v]) => `<div class="info-card"><span class="info-ico">${icon(ico)}</span><div><small>${esc(k)}</small><strong>${esc(v)}</strong></div></div>`).join('')}</div></div>`, 'Profil kegiatan') +
-      section('Jelajahi', `<div class="explore">${EXPLORE.map(([id, ico, t, d]) => `<a class="explore-card${id === 'evaluasi' && c.evaluasiDibuka ? ' is-open' : ''}" href="#/${id}"><span class="ex-ico">${icon(ico)}</span><strong>${esc(t)}</strong><span>${esc(id === 'evaluasi' && c.evaluasiDibuka ? 'Formulir sedang dibuka — isi sekarang.' : d)}</span>${icon('arrow')}</a>`).join('')}</div>`, 'Untuk peserta & pengunjung');
+      section('Jelajahi', exploreHtml(c), 'Untuk peserta & pengunjung');
   },
   tim(c) {
     const inti = (c.inti || []).length ? `<div class="org-card head inti mb-12"><h3>Pengurus inti</h3>${c.inti.map((m) => `<div class="small"><strong>${esc(m.jabatan)}</strong> · ${esc(m.nama)}</div>`).join('')}</div>` : '';
@@ -204,35 +245,65 @@ async function verify(no, k) {
   } catch (e) { out.innerHTML = `<div class="alert err">${esc(errorText(e))}</div>`; }
 }
 
+let routeSeq = 0;
+
+/** Pasang perilaku halaman setelah HTML-nya digambar. */
+function mount(page, query, main) {
+  if (page === 'evaluasi') evaluasi().catch((e) => { el('ev').innerHTML = `<div class="alert err">${esc(errorText(e))}</div>`; });
+  main.onclick = page === 'kuis' ? (e) => { const b = e.target.closest('[data-mode]'); if (b) startMini(b.dataset.mode); } : null;
+  if (page === 'game') gamePage(el('gm'), query).catch((e) => { el('gm').innerHTML = `<div class="alert err">${esc(errorText(e))}</div>`; });
+  if (page === 'sertifikat') {
+    const p = new URLSearchParams(query || '');
+    el('vf').addEventListener('submit', (e) => { e.preventDefault(); verify(el('vno').value.trim(), el('vk').value.trim()); });
+    if (p.get('no') && p.get('k')) { el('vno').value = p.get('no'); el('vk').value = p.get('k'); verify(p.get('no'), p.get('k')); }
+  }
+}
+
+function draw(page, query, c, animate) {
+  const main = el('p-main');
+  main.innerHTML = VIEWS[page](c);
+  if (animate) { main.classList.remove('page-enter'); void main.offsetWidth; main.classList.add('page-enter'); }
+  mount(page, query, main);
+}
+
+/**
+ * Rute situs publik. Prinsip cepat tampil:
+ *  1. Halaman statis (game, cek sertifikat, evaluasi, tentang) langsung digambar tanpa menunggu konten.
+ *  2. Halaman berdata digambar dari konten tersimpan di perangkat bila ada, lalu diperbarui diam-diam dari server.
+ *  3. Kunjungan pertama: judul + skeleton kecil langsung tampil, isi menyusul.
+ */
 async function route() {
+  const seq = ++routeSeq;
   const [path, query] = location.hash.replace(/^#\/?/, '').split('?');
   const page = PAGES.some(([id]) => id === path) ? path : 'beranda';
   nav(page);
   const main = el('p-main');
+  window.scrollTo(0, 0);
+  const have = content || cached();
+  if (have) { content = content || have; applyHeader(have); }
+  if (STATIC_PAGES.includes(page)) {
+    draw(page, query, have, true);
+    fetchFresh().then((r) => { if (seq === routeSeq) applyHeader(r.data); }).catch(() => {});
+    return;
+  }
+  if (have) draw(page, query, have, true);
+  else { main.innerHTML = placeholder(page); main.classList.remove('page-enter'); void main.offsetWidth; main.classList.add('page-enter'); }
   try {
-    const c = await load();
-    const nama = c.settings.nama_sistem || 'PKM-UNTARA';
-    document.title = c.settings.judul_kegiatan ? `${c.settings.judul_kegiatan} · ${nama}` : `${nama} · Pengabdian Kepada Masyarakat ${c.settings.perguruan_tinggi || 'Universitas Tangerang Raya'}`;
-    el('p-nama').textContent = nama;
-    el('p-footer').textContent = [c.settings.penyelenggara, c.settings.perguruan_tinggi].filter(Boolean).join(' · ');
-    main.innerHTML = VIEWS[page](c);
-    main.classList.remove('page-enter'); void main.offsetWidth; main.classList.add('page-enter');
-    window.scrollTo(0, 0);
-    if (page === 'evaluasi') evaluasi().catch((e) => { el('ev').innerHTML = `<div class="alert err">${esc(errorText(e))}</div>`; });
-    main.onclick = page === 'kuis' ? (e) => { const b = e.target.closest('[data-mode]'); if (b) startMini(b.dataset.mode); } : null;
-    if (page === 'game') gamePage(el('gm'), query).catch((e) => { el('gm').innerHTML = `<div class="alert err">${esc(errorText(e))}</div>`; });
-    if (page === 'sertifikat') {
-      const p = new URLSearchParams(query || '');
-      el('vf').addEventListener('submit', (e) => { e.preventDefault(); verify(el('vno').value.trim(), el('vk').value.trim()); });
-      if (p.get('no') && p.get('k')) { el('vno').value = p.get('no'); el('vk').value = p.get('k'); verify(p.get('no'), p.get('k')); }
-    }
+    const r = await fetchFresh();
+    if (seq !== routeSeq) return;           // pengguna sudah pindah halaman
+    applyHeader(r.data);
+    const quizStarted = page === 'kuis' && el('quiz') && el('quiz').innerHTML.trim();
+    if (!have || (r.changed && (REDRAW_PAGES.includes(page) || (page === 'kuis' && !quizStarted)))) draw(page, query, r.data, !have);
   } catch (e) {
-    main.innerHTML = section('PKM-UNTARA', `<div class="alert warn">${esc(e.message || 'Informasi belum bisa dimuat. Coba lagi nanti.')}</div>`);
+    if (seq !== routeSeq) return;
+    if (!have) main.innerHTML = section('PKM-UNTARA', `<div class="alert warn">${esc(e.message || 'Informasi belum bisa dimuat. Coba lagi nanti.')}</div>`);
   }
 }
 
 window.addEventListener('hashchange', route);
 el('p-credit').innerHTML = creditFooter('pub', '#/tentang');
 fillCopyright();
-registerSW('./sw.js');
+fetchFresh();   // mulai ambil konten sedini mungkin, paralel dengan render pertama
 route();
+// Service worker didaftarkan setelah halaman tampil agar tidak bersaing dengan render awal.
+if (document.readyState === 'complete') registerSW('./sw.js'); else window.addEventListener('load', () => registerSW('./sw.js'), { once: true });

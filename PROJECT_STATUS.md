@@ -3,7 +3,7 @@
 **PKM-UNTARA — Sistem Manajemen Pengabdian Kepada Masyarakat, Universitas Tangerang Raya**
 Developed & Designed by **Fatur Rizky Fahriansyah** (System Designer, Developer & Project Creator). Copyright (c) 2026 Fatur Rizky Fahriansyah. All rights reserved.
 
-**Versi:** 1.3.0 · **Diperbarui:** 18 Desember 2026 · **Tahap:** semua modul dibangun, identitas & tampilan baru, role sistem dipisah dari jabatan, lulus uji lokal; **menunggu deploy dan Uji Sistem di Google sungguhan**
+**Versi:** frontend 1.3.1 · backend 1.3.0 · **Diperbarui:** 18 Desember 2026 · **Terpasang:** https://pkm-untara.web.id · **Tahap:** semua modul dibangun, identitas & tampilan baru, role sistem dipisah dari jabatan, lulus uji lokal; **menunggu deploy dan Uji Sistem di Google sungguhan**
 
 Pelaksana kegiatan: Mahasiswa Kelas 3A2 Teknologi Informasi. Panduan deploy: `PANDUAN_DEPLOY.md`. Audit & rekomendasi: `AUDIT_DAN_REKOMENDASI.md`. Kepemilikan: `KEPEMILIKAN_DAN_HAK_CIPTA.md`.
 
@@ -13,7 +13,7 @@ Pelaksana kegiatan: Mahasiswa Kelas 3A2 Teknologi Informasi. Panduan deploy: `PA
 | --- | --- |
 | Kode semua modul | Selesai: 29 modul backend, 100 aksi API, 24 halaman dashboard (termasuk Tentang sistem), dan 12 halaman situs publik |
 | Identitas PKM-UNTARA & desain baru (v1.2) | Selesai dan teruji tampilan di 320/390/768/1366 px. **Belum dilihat di Safari iPhone asli** |
-| Uji lokal (simulasi layanan Google) | **37/37** backend · **26/26** modul · **9/9** game · **6/6** v1.2 · **12/12** role & jabatan (v1.3) · **25/25** browser · **10/10** tampilan |
+| Uji lokal (simulasi layanan Google) | **37/37** backend · **26/26** modul · **9/9** game · **6/6** v1.2 · **12/12** role & jabatan (v1.3) · **25/25** browser · **19/19** tampilan & tata letak (8 ukuran layar) |
 | Role sistem vs jabatan (v1.3) | Admin dan Ketua menjadi dua role terpisah. Jabatan disimpan terpisah. Migrasi otomatis lewat `setup` |
 | Uji di Google Apps Script/Sheets/Drive/Docs sungguhan | **BELUM**, menunggu deploy oleh pemilik akun |
 | Uji di Safari iPhone asli | **BELUM**. Uji lokal memakai Chrome dengan ukuran iPhone |

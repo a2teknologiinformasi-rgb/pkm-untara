@@ -20,23 +20,31 @@
   <link rel="icon" href="assets/img/logo-mark.png">
   <link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">
   <link rel="stylesheet" href="assets/css/app.css">
+  <link rel="preload" href="assets/img/logo-mark.png" as="image">
+  <link rel="modulepreload" href="assets/js/api.js">
+  <link rel="modulepreload" href="assets/js/config.js">
+  <link rel="modulepreload" href="assets/js/ui.js">
+  <link rel="modulepreload" href="assets/js/pwa.js">
+  <link rel="modulepreload" href="assets/js/brand.js">
+  <link rel="modulepreload" href="assets/js/views/edukasi.js">
+  <link rel="modulepreload" href="assets/js/crud.js">
+  <link rel="modulepreload" href="assets/js/game-player.js">
+  <link rel="modulepreload" href="assets/js/game-ui.js">
+  <link rel="modulepreload" href="assets/js/minigames.js">
   <script type="module" src="assets/js/public.js"></script>
 </head>
 <body class="pub">
   <a class="skip" href="#p-main">Lewati ke konten</a>
-  <header class="pub-header">
-    <a class="brand" href="#/beranda"><img class="brand-logo" src="assets/img/logo-mark.png" alt="" width="40" height="40"><span class="brand-text"><strong id="p-nama">PKM-UNTARA</strong><small>Pengabdian Kepada Masyarakat · Universitas Tangerang Raya</small></span></a>
-    <a class="btn secondary small" href="app/">Masuk panitia</a>
-  </header>
-  <nav class="pub-nav" id="p-nav" aria-label="Menu situs"></nav>
-  <main id="p-main" tabindex="-1"><section class="pub-section"><div class="inner"><div class="skeleton"></div><div class="skeleton"></div></div></section></main>
+  <div class="pub-top">
+    <header class="pub-header">
+      <a class="brand" href="#/beranda"><img class="brand-logo" src="assets/img/logo-mark.png" alt="" width="36" height="36" fetchpriority="high"><span class="brand-text"><strong id="p-nama">PKM-UNTARA</strong><small>Pengabdian Kepada Masyarakat · Universitas Tangerang Raya</small></span></a>
+      <a class="btn secondary small btn-masuk" href="app/" aria-label="Masuk ke dashboard panitia">Masuk</a>
+    </header>
+    <nav class="pub-nav" id="p-nav" aria-label="Menu situs"><a href="#/beranda">Beranda</a><a href="#/tim">Tim pelaksana</a><a href="#/informasi">Informasi kegiatan</a><a href="#/materi">Materi &amp; video</a><a href="#/game">Main game</a><a href="#/kuis">Kuis &amp; permainan</a><a href="#/galeri">Dokumentasi</a><a href="#/evaluasi">Evaluasi</a><a href="#/sertifikat">Cek sertifikat</a><a href="#/laporan">Laporan</a><a href="#/kontak">Kontak</a><a href="#/tentang">Tentang sistem</a></nav>
+  </div>
+  <main id="p-main" tabindex="-1"><section class="pub-section"><div class="inner"><div class="skeleton"></div><div class="skeleton short"></div></div></section></main>
   <footer class="pub-footer">
-    <div class="foot-inner">
-      <div class="foot-brand"><img src="assets/img/logo-mark.png" alt="" width="48" height="48"><div><strong>PKM-UNTARA</strong><span>Sistem Manajemen Pengabdian Kepada Masyarakat — Universitas Tangerang Raya</span></div></div>
-      <p class="mb-0" id="p-footer">Universitas Tangerang Raya</p>
-      <p class="foot-links mb-0"><a href="#/sertifikat">Cek sertifikat</a><a href="#/tentang">Tentang sistem</a><a href="#/kontak">Kontak</a><a href="app/">Masuk panitia</a></p>
-      <div id="p-credit"><div class="credit credit-pub"><div class="credit-dev">Developed &amp; Designed by <a href="#/tentang" class="dev-name">Fatur Rizky Fahriansyah</a></div><div class="credit-copy"><span data-copyright>© 2026 Fatur Rizky Fahriansyah. All Rights Reserved.</span></div></div></div>
-    </div>
+    <div id="p-credit"><div class="credit credit-pub"><div class="credit-dev">Developed &amp; Designed by <a href="#/tentang" class="dev-name">Fatur Rizky Fahriansyah</a></div><div class="credit-copy" data-copyright>Copyright © 2026. All Rights Reserved.</div><div class="credit-ver-row"><span class="credit-ver">v1.3.1</span></div></div></div>
   </footer>
 </body>
 </html>

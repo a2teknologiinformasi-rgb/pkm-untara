@@ -34,7 +34,8 @@ function start(port = 8787, opts = {}) {
     return { code: 200, body: JSON.stringify({ status: true, msg: 'Message sent successfully! (simulasi)' }) };
   };
 
-  const net = { down: false }; // true = semua koneksi diputus (simulasi sinyal hilang, termasuk untuk service worker)
+  // down: true = semua koneksi diputus (simulasi sinyal hilang). apiDelayMs: tunda jawaban API (simulasi Apps Script lambat).
+  const net = { down: false, apiDelayMs: 0 };
   const server = http.createServer((req, res) => {
     if (net.down) { req.socket.destroy(); return; }
     const url = new URL(req.url, 'http://localhost');
@@ -43,8 +44,10 @@ function start(port = 8787, opts = {}) {
       req.on('data', (c) => { body += c; });
       req.on('end', () => {
         const out = env.sandbox.doPost({ postData: { contents: body } }).getContent();
-        res.writeHead(200, { 'Content-Type': 'application/json' });
-        res.end(out);
+        setTimeout(() => {
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(out);
+        }, net.apiDelayMs || 0);
       });
       return;
     }

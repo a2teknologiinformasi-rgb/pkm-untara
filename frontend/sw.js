@@ -9,7 +9,7 @@
  * jatuh ke cache saat offline. Permintaan API (Apps Script) TIDAK pernah di-cache.
  * Naikkan VERSION setiap rilis agar cache lama dibersihkan.
  */
-const VERSION = 'pkm-untara-v1.3.0';
+const VERSION = 'pkm-untara-v1.3.1';
 const CORE = [
   './', './index.html', './app/', './app/index.html', './manifest.webmanifest',
   './assets/css/app.css',

@@ -111,6 +111,12 @@ async function route() {
     return viewLogin();
   }
   if (!state.user) {
+    // Cepat tampil: pakai data akun terakhir di perangkat untuk menggambar kerangka dan halaman langsung,
+    // lalu periksa ulang sesi ke server di latar. Hak akses tetap diputuskan server pada setiap permintaan.
+    const cu = cachedUser();
+    if (cu && cu.id && cu.perms && !cu.must_change_pw) { state.user = cu; revalidateUser(); }
+  }
+  if (!state.user) {
     root.innerHTML = '<div class="loading-line"></div>';
     try { state.user = await api('auth.me'); saveUser(state.user); }
     catch (e) {
@@ -134,6 +140,18 @@ async function route() {
   catch (e) { main.innerHTML = `<div class="alert err">${esc(errorText(e))}</div><button class="btn secondary" id="again">Coba lagi</button>`; const b = $('#again'); if (b) b.addEventListener('click', route); }
   finally { main.removeAttribute('aria-busy'); }
   pollNotifications();
+}
+
+/** Periksa ulang sesi & data akun ke server; gambar ulang bila role, izin, nama, atau jabatan berubah. */
+function revalidateUser() {
+  const before = state.user;
+  api('auth.me').then((u) => {
+    if (!state.user || state.user !== before) return;
+    const sig = (x) => JSON.stringify([x.id, x.nama, x.jabatan, x.roles, x.perms, !!x.must_change_pw]);
+    const changed = sig(u) !== sig(before);
+    state.user = u; saveUser(u);
+    if (changed) { root.dataset.shell = ''; route(); }
+  }).catch((e) => { if (e.code === 'NETWORK') toast('Offline: memakai data akun terakhir.'); /* sesi tidak sah ditangani api.js (pkm:logout) */ });
 }
 
 // ====================================================================== shell
@@ -255,6 +273,7 @@ function updateNetBanner() {
 }
 
 async function logout() {
+  try { sessionStorage.clear(); } catch { /* abaikan */ }
   try { await api('auth.logout'); } catch { /* tetap keluar di perangkat */ }
   clearToken(); state.user = null; localStorage.removeItem(KEY_USER); go('masuk');
 }
@@ -498,6 +517,7 @@ function viewChangePassword(forced) {
     try {
       const r = await api('auth.changePassword', { oldPassword: $('#old').value, newPassword: $('#pw1').value });
       state.user.must_change_pw = false;
+      saveUser(state.user);
       toast('Kata sandi disimpan.' + (r.otherSessionsRevoked ? ` ${r.otherSessionsRevoked} perangkat lain dikeluarkan.` : ''), 'ok');
       go(forced ? 'beranda' : 'akun');
     } catch (err) { showMsg($('#msg'), errorText(err)); done(); }
@@ -505,5 +525,6 @@ function viewChangePassword(forced) {
 }
 
 
-registerSW('../sw.js');
 route();
+// Service worker didaftarkan setelah halaman tampil agar tidak bersaing dengan render awal.
+if (document.readyState === 'complete') registerSW('../sw.js'); else window.addEventListener('load', () => registerSW('../sw.js'), { once: true });

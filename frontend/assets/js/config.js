@@ -10,6 +10,7 @@
  * URL Web App bukan rahasia; keamanan dijaga oleh token sesi dan pemeriksaan izin di server.
  */
 export const CONFIG = {
+  // URL Web App yang dipakai pkm-untara.web.id (diambil dari situs yang terpasang). Ganti hanya bila membuat deployment Apps Script BARU.
   API_URL: 'https://script.google.com/macros/s/AKfycby9wVHZTXrZDt91r8mXY8xgoN0u_ts11tSXoToEvsAkOdV9z5GpCFsnrzeeQfqwrss6pw/exec',
   APP_NAME: 'PKM-UNTARA',
   REQUEST_TIMEOUT_MS: 30000
