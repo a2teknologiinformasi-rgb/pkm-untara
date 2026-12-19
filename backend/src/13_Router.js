@@ -95,6 +95,7 @@ var Router = {
    */
   handle: function (req) {
     var t0 = Date.now();
+    Db.beginRequest();
     var requestId = req && req.requestId ? String(req.requestId).substring(0, 64) : '';
     var meta = function () { return { ms: Date.now() - t0, requestId: requestId, version: APP.VERSION }; };
     try {

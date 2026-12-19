@@ -10,6 +10,7 @@
 import { api } from '../api.js';
 import { esc, $, $$, toast, busy, openDialog, confirmDialog, errorText, badge, bars, hm, normalizeName, debounce, tabs, money } from '../ui.js';
 import { crudPage, getRefs, refName } from '../crud.js';
+import { howto, flow, isiOtomatis } from '../guide.js';
 import { enqueue, flush, queue, onQueueChange, startAutoFlush, cachedParticipants, setCachedParticipants, removeFromQueue } from '../offline.js';
 
 // ====================================================================== registrasi
@@ -294,12 +295,29 @@ export async function rundown(main, ctx) {
     sub: (r, refs) => `<div class="meta">${esc(r.mulai_rencana)}–${esc(r.selesai_rencana)} (${r._durasi} menit)${r.mulai_aktual ? ' · aktual ' + esc(r.mulai_aktual) + '–' + esc(r.selesai_aktual || '…') : ''}${r.pic_member_id ? ' · PIC ' + esc(refName(refs, 'members', r.pic_member_id)) : ''}</div>
       ${r._bentrok && r._bentrok.length ? `<div class="alert warn small mt-8 mb-0">Bentrok dengan: ${esc(r._bentrok.join(', '))}</div>` : ''}`,
     onReload: (rows) => { rowsCache = rows; },
-    before: async (box, rows) => { rowsCache = rows; },
     actions: canRun ? [
       { label: 'Mulai sekarang', show: (r) => r.status === 'Belum', run: async (row, reload) => { await api('crud.save', { entity: 'rundown', record: { id: row.id, status: 'Berjalan', mulai_aktual: nowHm() } }); reload(); } },
       { label: 'Selesai', show: (r) => r.status === 'Berjalan', run: async (row, reload) => { await api('crud.save', { entity: 'rundown', record: { id: row.id, status: 'Selesai', selesai_aktual: nowHm() } }); reload(); } }
     ] : [],
-    toolbar: () => [{ label: 'Tampilan MC/operator', run: () => mcMode(rowsCache, canRun) }]
+    toolbar: () => [{ label: 'Tampilan MC/operator', run: () => mcMode(rowsCache, canRun) }],
+    before: async (box, rows) => {
+      rowsCache = rows;
+      box.innerHTML = howto('rundown', 'Cara memakai Rundown', `
+        <p class="small">Rundown adalah susunan acara hari-H, jam demi jam. Dipakai MC dan panitia untuk memantau jalannya acara.</p>
+        ${flow([
+          ['Tampilan kartu atau tabel', '"Kartu" untuk bekerja di HP, "Tabel" untuk daftar resmi seperti lampiran proposal atau laporan akhir.'],
+          ['Cetak lampiran', 'Tekan "Cetak lampiran" untuk kertas A4 siap cetak atau simpan sebagai PDF (kop, tabel, kaki dokumen otomatis).'],
+          ['Hari-H: Tampilan MC/operator', 'Layar besar berisi acara berjalan, sisa waktu, naskah MC, dan acara berikutnya. Tombol Mulai/Selesai mencatat waktu aktual.']
+        ])}`);
+    },
+    table: { doc: 'Susunan Acara (Rundown)', cols: [
+      { h: 'No', cls: 'c', v: (r, no) => String(no) },
+      { h: 'Waktu (WIB)', cls: 'nw', v: (r) => `${r.mulai_rencana} – ${r.selesai_rencana}` },
+      { h: 'Durasi', cls: 'c nw', v: (r) => (r._durasi !== undefined ? r._durasi + ' mnt' : '') },
+      { h: 'Kegiatan', v: (r) => r.agenda + (r.deskripsi ? ' — ' + r.deskripsi : '') },
+      { h: 'Penanggung jawab', v: (r, n, refs) => refName(refs, 'members', r.pic_member_id) || refName(refs, 'divisions', r.division_id) || '-' },
+      { h: 'Tempat', v: (r) => r.lokasi || '-' }
+    ] }
   });
 }
 
@@ -344,9 +362,28 @@ function mcMode(rows, canRun) {
   document.body.appendChild(el);
 }
 
-export async function inventaris(main) {
+export async function inventaris(main, ctx) {
   await crudPage(main, {
     entity: 'inventaris', title: 'Perlengkapan & inventaris', filters: ['status_cek', 'sumber'],
+    toolbar: () => (ctx && ctx.can('tugas', ['K']) ? [{ label: 'Jadikan tugas', run: (reload) => isiOtomatis('perlengkapan', reload) }] : []),
+    before: async (box) => {
+      box.innerHTML = howto('inventaris', 'Fungsi Perlengkapan dan cara memakainya', `
+        <p class="small"><strong>Fungsi:</strong> daftar semua barang yang dibutuhkan hari-H (dibeli, milik panitia, atau pinjaman), siapa yang membawa, dan sudah siap atau belum. Tujuannya agar tidak ada barang yang lupa atau tertinggal.</p>
+        ${flow([
+          ['Catat barang', 'Tekan "Tambah": nama, jumlah, dan sumber (Beli, Milik panitia, atau Pinjam). Untuk pinjaman, isi pemiliknya.'],
+          ['Jadikan tugas', 'Tekan "Jadikan tugas": setiap barang (dan item konsumsi) otomatis menjadi tugas "Siapkan: …" di menu Tugas, tanpa menggandakan yang sudah ada.'],
+          ['Cek kesiapan', 'Ubah status cek menjadi "Sudah dicek" saat barang sudah ada di tangan. Isi penanggung jawab (PIC) bila perlu.'],
+          ['Pinjaman dikembalikan', 'Setelah acara, tekan "Tandai dikembalikan" pada barang pinjaman agar tidak ada yang terlupa.']
+        ])}`);
+    },
+    table: { doc: 'Daftar Perlengkapan Kegiatan', cols: [
+      { h: 'No', cls: 'c', v: (r, no) => String(no) },
+      { h: 'Barang', v: (r) => r.nama },
+      { h: 'Jumlah', cls: 'c', v: (r) => String(r.jumlah ?? '') },
+      { h: 'Sumber', v: (r) => r.sumber || '-' },
+      { h: 'PIC', v: (r, n, refs) => refName(refs, 'members', r.pic_member_id) || '-' },
+      { h: 'Status', v: (r) => r.status_cek || '-' }
+    ] },
     desc: 'Barang milik panitia dan pinjaman. Catat tanggal pinjam dan kembali agar tidak ada barang tertinggal.',
     sub: (r) => (r.sumber === 'Pinjam' && r.status_cek !== 'Dikembalikan' && r.pemilik ? `<div class="meta">Pinjaman dari ${esc(r.pemilik)} · belum dikembalikan</div>` : ''),
     actions: [{ label: 'Tandai dikembalikan', show: (r) => r._canEdit && r.sumber === 'Pinjam' && r.status_cek !== 'Dikembalikan', run: async (row, reload) => {

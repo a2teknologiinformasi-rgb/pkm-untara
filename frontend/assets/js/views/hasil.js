@@ -10,6 +10,8 @@ import { api } from '../api.js';
 import { esc, $, $$, toast, busy, openDialog, confirmDialog, errorText, badge, tabs, dateTime, longDate, base64ToBlob, downloadBlob, copyText, normalizeName, debounce } from '../ui.js';
 import { viewFile, uploadFile } from '../crud.js';
 import { qrMatrix } from '../../vendor/qrcode.js';
+import { openLampiran, formalTable, kopLampiran, blokTtd, kakiLampiran } from '../print.js';
+import { howto, flow } from '../guide.js';
 
 // ====================================================================== sertifikat
 export async function sertifikat(main, ctx) {
@@ -309,6 +311,12 @@ export async function laporan(main, ctx) {
   let active = sessionStorage.getItem('pkm.tabLap') || 'buat';
   main.innerHTML = `<div class="page-head"><div><h1>Laporan & arsip</h1><p class="muted small">Semua angka diambil dari database. Bagian tanpa data ditulis "Data belum tersedia". Laporan final disetujui Sekretariat lalu Ketua.</p></div></div>
     ${tabs(list, active)}<div id="tab"></div>`;
+  main.querySelector('.page-head').insertAdjacentHTML('afterend', howto('laporan', 'Cara membuat laporan akhir untuk dicetak', flow([
+    ['Pilih jenis laporan lalu Pratinjau', 'Laporan akhir menggabungkan identitas, kepanitiaan, rundown, peserta, konsumsi, perlengkapan, keuangan, dan evaluasi. Angka diambil dari database.'],
+    ['Cetak lampiran', 'Tekan "Cetak / simpan PDF (lampiran)": tampil seperti kertas A4 dengan kop, tabel resmi, dan tanda tangan. Pilih "Simpan sebagai PDF" untuk berkas digital.'],
+    ['Lampiran terpisah', 'Rundown dan struktur panitia punya tombol "Cetak lampiran" sendiri di menu Rundown dan Struktur & divisi, agar bisa dilampirkan terpisah.'],
+    ['Ajukan persetujuan', 'Tab Riwayat: Sekretariat memeriksa, lalu Ketua menyetujui. Periksa semua angka sebelum menyerahkan.']
+  ])));
   const show = async (id) => {
     sessionStorage.setItem('pkm.tabLap', id);
     $$('.tab', main).forEach((t) => t.classList.toggle('active', t.dataset.tab === id));
@@ -318,6 +326,26 @@ export async function laporan(main, ctx) {
   };
   $$('.tab', main).forEach((t) => t.addEventListener('click', () => show(t.dataset.tab)));
   await show(active);
+}
+
+/** Laporan siap cetak: kop, bab bernomor, tabel resmi tanpa batas baris, tanda tangan dari Pengaturan, kaki dokumen. */
+export function cetakLaporan(rep) {
+  return openLampiran({
+    title: rep.title,
+    build: async () => {
+      const bagian = rep.sections.map((sec, i) => {
+        const huruf = String.fromCharCode(65 + (i % 26));
+        const rows = sec.table ? sec.table.rows : [];
+        // Bila kolom pertama tabel sudah "No", jangan gandakan nomor.
+        const sudahNo = !!sec.table && /^no$/i.test(sec.table.headers[0]);
+        const base = sec.table ? sec.table.headers.map((h, k) => ({ h, cls: sudahNo && k === 0 ? 'c' : '', v: (r) => r[k] })) : [];
+        const colsFinal = sudahNo ? base : [{ h: 'No', cls: 'c', v: (r, no) => String(no) }].concat(base);
+        return `<h2>${huruf}. ${esc(sec.heading)}</h2>${sec.paragraphs.map((p) => `<p>${esc(p)}</p>`).join('')}
+          ${sec.table ? formalTable(colsFinal, rows, { empty: 'Data belum tersedia.' }) : ''}`;
+      }).join('');
+      return `${await kopLampiran({ judul: rep.title })}${bagian}<p class="lamp-note">${esc(rep.catatan || '')} Dibuat ${esc(dateTime(rep.generatedAt))}${rep.generatedBy ? ' oleh ' + esc(rep.generatedBy) : ''}.</p>${await blokTtd()}${kakiLampiran(rep.sections.length + ' bagian')}`;
+    }
+  });
 }
 
 function renderReport(rep) {
@@ -339,12 +367,13 @@ const LAP = {
       const done = busy(e.target, 'Menyusun…');
       try {
         rep = await api('reports.preview', { jenis: $('#jenis', box).value }, { timeoutMs: 60000 });
-        $('#out', box).innerHTML = `<div class="card"><div class="btn-row"><button class="btn secondary" data-fmt="pdf">Unduh PDF</button><button class="btn secondary" data-fmt="docx">Unduh DOCX</button><button class="btn secondary" data-fmt="xlsx">Unduh Excel</button>
+        $('#out', box).innerHTML = `<div class="card"><div class="btn-row"><button class="btn" id="cetak-lap">Cetak / simpan PDF (lampiran)</button><button class="btn secondary" data-fmt="pdf">Unduh PDF</button><button class="btn secondary" data-fmt="docx">Unduh DOCX</button><button class="btn secondary" data-fmt="xlsx">Unduh Excel</button>
           ${rep.jenis === 'akhir' ? '<button class="btn ghost" id="ai">Salin prompt draf narasi (AI)</button>' : ''}</div><p class="small muted mt-8 mb-0" id="ex"></p></div><div class="card">${renderReport(rep)}</div>`;
       } catch (err) { toast(errorText(err), 'err'); }
       done();
     });
     box.addEventListener('click', async (e) => {
+      if (e.target.closest('#cetak-lap') && rep) { cetakLaporan(rep); return; }
       const f = e.target.closest('[data-fmt]');
       if (f && rep) {
         const st = $('#ex', box);

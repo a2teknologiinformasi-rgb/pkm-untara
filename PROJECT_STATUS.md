@@ -3,7 +3,7 @@
 **PKM-UNTARA — Sistem Manajemen Pengabdian Kepada Masyarakat, Universitas Tangerang Raya**
 Developed & Designed by **Fatur Rizky Fahriansyah** (System Designer, Developer & Project Creator). Copyright (c) 2026 Fatur Rizky Fahriansyah. All rights reserved.
 
-**Versi:** frontend 1.3.2 · backend 1.3.2 · **Diperbarui:** 18 Desember 2026 · **Terpasang:** https://pkm-untara.web.id · **Tahap:** semua modul dibangun, identitas & tampilan baru, role sistem dipisah dari jabatan, lulus uji lokal; **menunggu deploy dan Uji Sistem di Google sungguhan**
+**Versi:** frontend 1.4.0 · backend 1.4.0 · **Diperbarui:** 18 Desember 2026 · **Terpasang:** https://pkm-untara.web.id · **Tahap:** semua modul dibangun, identitas & tampilan baru, role sistem dipisah dari jabatan, lulus uji lokal; **menunggu deploy dan Uji Sistem di Google sungguhan**
 
 Pelaksana kegiatan: Mahasiswa Kelas 3A2 Teknologi Informasi. Panduan deploy: `PANDUAN_DEPLOY.md`. Audit & rekomendasi: `AUDIT_DAN_REKOMENDASI.md`. Kepemilikan: `KEPEMILIKAN_DAN_HAK_CIPTA.md`.
 

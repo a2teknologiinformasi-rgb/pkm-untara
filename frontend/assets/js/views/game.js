@@ -10,7 +10,7 @@
 import { api } from '../api.js';
 import { esc, $, $$, toast, busy, openDialog, confirmDialog, errorText, tabs, dateTime, badge } from '../ui.js';
 import { qrMatrix } from '../../vendor/qrcode.js';
-import { optionTiles, playUrl, boardList, podium, wClass } from '../game-ui.js';
+import { optionTiles, playUrl, boardList, podium, wClass, liveBoard, snapBoard, playBoard, confetti } from '../game-ui.js';
 
 export async function game(main, ctx) {
   const list = [{ id: 'kuis', label: 'Game kuis' }, { id: 'roda', label: 'Roda undian' }];
@@ -40,10 +40,10 @@ async function gameTab(box, ctx) {
       ${bankNames.length ? `<form id="gf">
         <div class="field"><label for="g-j">Judul game</label><input id="g-j" maxlength="100" placeholder="Contoh: Cerdas Cermat Kebangsaan"></div>
         <div class="grid two">
-          <div class="field"><label for="g-b">Bank soal</label><select id="g-b">${bankNames.map((b) => `<option value="${esc(b)}">${esc(b)} (${banks[b]} soal)</option>`).join('')}</select><div class="hint" id="g-bh"></div></div>
+          <div class="field"><label for="g-b">Bank soal</label><select id="g-b">${bankNames.length > 1 ? `<option value="*">Semua bank (${soal.length} soal)</option>` : ''}${bankNames.map((b) => `<option value="${esc(b)}">${esc(b)} (${banks[b]} soal)</option>`).join('')}</select><div class="hint" id="g-bh"></div></div>
           <div class="field"><label for="g-m">Mode</label><select id="g-m"><option value="live">Live: semua bersamaan, dipandu MC</option><option value="mandiri">Mandiri: kerjakan sendiri-sendiri</option></select></div>
           <div class="field"><label for="g-d">Waktu per soal</label><select id="g-d">${[10, 15, 20, 30, 45, 60].map((d) => `<option ${d === 20 ? 'selected' : ''} value="${d}">${d} detik</option>`).join('')}</select></div>
-          <div class="field"><label for="g-n">Jumlah soal maksimal</label><input id="g-n" type="number" min="1" max="50" value="10" inputmode="numeric"></div>
+          <div class="field"><label for="g-n">Jumlah soal maksimal</label><input id="g-n" type="number" min="1" max="50" value="10" inputmode="numeric"><div class="hint">Bila bank punya lebih sedikit soal, yang dipakai sebanyak soal yang ada.</div></div>
           <div class="field"><label for="g-i">Pemain masuk dengan</label><select id="g-i"><option value="nomor">Nomor peserta dari registrasi</option><option value="bebas">Nama panggilan bebas</option></select>
             <div class="hint">Nomor peserta: nama asli tampil di papan peringkat dan hasil terhubung ke data peserta.</div></div>
           <div class="field"><label class="check"><input type="checkbox" id="g-a" checked> Acak urutan soal</label></div>
@@ -58,8 +58,8 @@ async function gameTab(box, ctx) {
       <div class="actions">${s.status !== 'selesai' ? '<button class="btn small" data-open>Buka layar</button>' : '<button class="btn secondary small" data-res>Hasil lengkap</button>'}</div></li>`).join('') || '<li class="empty">Belum ada game.</li>'}</ul></section>`;
   const f = $('#gf', box);
   const bankHint = () => {
-    const b = $('#g-b', box).value; const n = latihan[b] || 0;
-    $('#g-bh', box).innerHTML = n ? `<span class="warn-t">${n} soal berjenis Latihan: soal dan kuncinya terlihat publik di halaman Kuis & permainan. Untuk game berhadiah, pakai jenis Pre-test/Post-test.</span>` : 'Soal bank ini tidak tampil di latihan publik.';
+    const b = $('#g-b', box).value; const n = b === '*' ? Object.values(latihan).reduce((x, y) => x + y, 0) : (latihan[b] || 0);
+    $('#g-bh', box).innerHTML = n ? `<span class="warn-t">${n} soal berjenis Latihan: soal dan kuncinya terlihat publik di halaman Kuis & permainan. Untuk game berhadiah, pakai jenis Pre-test/Post-test.</span>` : (b === '*' ? 'Semua soal dari semua bank dicampur, lalu diacak.' : 'Soal bank ini tidak tampil di latihan publik.');
   };
   if (f) { bankHint(); $('#g-b', box).addEventListener('change', bankHint); }
   if (f) f.addEventListener('submit', async (e) => {
@@ -113,13 +113,17 @@ function openHost(sid, urlSitus, onClose) {
   el.setAttribute('role', 'dialog');
   el.setAttribute('aria-label', 'Layar game');
   document.body.appendChild(el);
-  let data = null, off = 0, lastKey = '', busyCall = false, autoRevealed = -1, closed = false;
+  let data = null, off = 0, lastKey = '', busyCall = false, autoRevealed = -1, closed = false, celebrated = false;
 
   const call = async (action) => {
     if (busyCall) return;
     busyCall = true;
+    // Umpan balik seketika: tombol langsung berubah sementara server bekerja, supaya MC tidak mengira layar macet.
+    const label = { 'game.start': 'Memulai…', 'game.reveal': 'Menampilkan…', 'game.next': 'Memuat soal…', 'game.finish': 'Menyimpan hasil…' }[action];
+    const btn = el.querySelector('[data-start],[data-reveal],[data-next]');
+    if (btn && label) { btn.disabled = true; btn.textContent = label; btn.classList.add('pending'); }
     try { data = await api(action, { sid }); off = data.now - Date.now(); lastKey = ''; render(); }
-    catch (e) { toast(errorText(e), 'err'); }
+    catch (e) { toast(errorText(e), 'err'); lastKey = ''; render(); }
     busyCall = false;
   };
   const poll = async () => {
@@ -148,6 +152,7 @@ function openHost(sid, urlSitus, onClose) {
     const key = [st.v, st.status, st.idx, data.jumlahPemain, data.jumlahJawab, JSON.stringify(data.papan.slice(0, 10).map((p) => p.skor + ':' + p.dijawab))].join('|');
     if (key === lastKey) return;
     lastKey = key;
+    const before = snapBoard(el);
     const url = playUrl(urlSitus, st.pin);
     let body = '';
     if (st.status === 'lobby') {
@@ -166,13 +171,12 @@ function openHost(sid, urlSitus, onClose) {
       body = `<div class="g-qhead"><span>Soal ${st.idx + 1} dari ${st.total}</span><span>${h.benar || 0} dari ${h.jumlahJawab || 0} benar</span></div>
         <div class="g-question small-q">${esc(data.soal.pertanyaan)}</div>${optionTiles(data.soal.opsi, { tag: 'div', kunci: h.kunci, counts: h.distribusi, total: h.jumlahJawab })}
         ${h.pembahasan ? `<div class="g-explain">${esc(h.pembahasan)}</div>` : ''}
-        <h3 class="g-h3">Peringkat sementara</h3>${boardList(data.papan.slice(0, 5))}
+        <h3 class="g-h3">Peringkat sementara</h3>${liveBoard(data.papan, { max: 5 })}
         <div class="g-actions"><button class="btn big" data-next>${st.idx + 1 >= st.total ? 'Lihat juara' : 'Soal berikutnya'}</button></div>`;
     } else if (st.mode === 'mandiri' && st.status === 'berjalan') {
       body = `<div class="g-qhead"><span>Mode mandiri · ${st.total} soal · ${st.durasi} detik per soal</span><span>${data.jumlahPemain} pemain</span></div>
         <div class="small center">Pemain baru masih bisa bergabung: ${esc(url.replace(/^https?:\/\//, '').replace(/\?pin=\d+$/, ''))} · PIN ${esc(st.pin)}</div>
-        <ol class="g-board live">${data.papan.slice(0, 15).map((r, i) => `<li><span class="rk">${i + 1}</span><span class="nm">${esc(r.nama)}${r.kelas ? `<small>${esc(r.kelas)}</small>` : ''}</span>
-          <span class="pg"><span class="${wClass(r.dijawab / st.total)}"></span></span><span class="sk">${r.skor.toLocaleString('id-ID')}</span></li>`).join('')}</ol>
+        ${liveBoard(data.papan, { total: st.total, max: 15 })}
         ${data.selesaiSemua ? '<div class="g-explain">Semua pemain sudah selesai.</div>' : ''}
         <div class="g-actions"><button class="btn big" data-end>Akhiri & umumkan juara</button></div>`;
     } else if (st.status === 'selesai') {
@@ -180,6 +184,8 @@ function openHost(sid, urlSitus, onClose) {
         <div class="g-actions"><button class="btn big" data-x>Selesai</button></div>`;
     }
     el.innerHTML = head(st) + `<div class="g-body">${body}</div>`;
+    playBoard(el, before);
+    if (st.status === 'selesai' && !celebrated) { celebrated = true; confetti(el); }
   }
 
   el.addEventListener('click', async (e) => {

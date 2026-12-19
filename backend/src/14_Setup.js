@@ -155,6 +155,7 @@ var Setup = {
     var pepperCreated = Setup.ensurePepper();
     Db.reset();
     var schemaReport = Db.initSchema();
+    Db.invalidateAll();
     return withLock(function () {
       var roles = Perm.seedRoles('setup');
       var settings = Settings.seed();

@@ -17,7 +17,7 @@ export const BRAND = {
   systemLong: 'Sistem Manajemen Pengabdian Kepada Masyarakat',
   project: 'PKM-UNTARA Management System',
   institution: 'Universitas Tangerang Raya',
-  version: '1.3.2',
+  version: '1.4.0',
   developedSince: 2026,
   developer: {
     name: 'Fatur Rizky Fahriansyah',
@@ -65,6 +65,7 @@ export const TECH = [
 ];
 
 export const RELEASES = [
+  ['1.4.0', 'Desember 2026', 'Kecepatan dan hari-H: cache tabel di server, login lebih ringan, data tampil dari perangkat lalu diperbarui di latar, dialog lebih kecil; lampiran formal (rundown, struktur, tugas, agenda, perlengkapan, laporan) yang bisa dicetak; mode proyektor untuk slide dan video materi; game lebih responsif dengan papan peringkat animasi dan pilihan semua bank soal; panduan Keuangan, Tugas, dan Perlengkapan; isi otomatis tugas dan agenda.'],
   ['1.3.2', 'Desember 2026', 'Sertifikat: dua logo (universitas dan PKM-UNTARA), identitas pelaksana Kelas 3A2 Teknologi Informasi tampil jelas, penanda tangan Ketua Pelaksana dan Kaprodi Teknologi Informasi yang mudah diganti, serta ornamen dan watermark baru.'],
   ['1.3.1', 'Desember 2026', 'Tampilan dirapikan: header ringkas dengan tombol Masuk, navigasi lebih kecil, hero lebih pendek, footer tiga baris, halaman masuk dan navigasi bawah lebih kompak; halaman tampil lebih cepat (kerangka langsung muncul, konten tersimpan di perangkat diperbarui di latar).'],
   ['1.3.0', 'Desember 2026', 'Role sistem dipisah dari jabatan kepanitiaan: Admin (pengelola sistem) dan Ketua (pemimpin kegiatan) menjadi dua role dengan izin masing-masing; satu orang boleh memegang beberapa role; halaman masuk dirapikan dengan logo di tengah.'],

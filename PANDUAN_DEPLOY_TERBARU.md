@@ -61,3 +61,17 @@ Masuk ke dashboard sebagai Ketua (butuh izin Kegiatan), lalu buka **Sertifikat �
 - **Tampilan atau PDF bermasalah:** di GitHub, buka commit sebelumnya lalu pilih **Revert**. Data tidak terpengaruh.
 - **Backend bermasalah:** di Apps Script, **Deploy → Kelola deployment → pensil → pilih versi sebelumnya → Deploy**. Frontend v1.3.2 tetap berjalan dengan backend lama, hanya dialog logo universitas yang tidak tersimpan.
 - Pengaturan di Google Sheets (sheet `Settings`) bisa dilihat dan diubah langsung bila perlu. Perubahan lewat `setup` tercatat di sheet audit dengan keterangan `migrasi-1.3.2`.
+
+---
+
+## Pembaruan ke v1.4.0 (kecepatan, lampiran, proyektor, game)
+
+Urutan wajib: backend dulu, baru frontend.
+
+1. **Apps Script:** ganti seluruh isi `Code.gs` dengan `dist/Code.gs` v1.4.0, simpan, lalu **Deploy > Kelola deployment > Edit > Versi baru > Deploy** (URL `/exec` tetap sama).
+2. **Properti Skrip:** buka Pengaturan proyek > Properti skrip. Jika ada `PBKDF2_ITER`, ubah ke `1000` atau hapus barisnya (nilai 10000 membuat login tetap lambat). Jangan ubah properti lain.
+3. **Login pertama setelah update** untuk akun lama sengaja lebih lambat sekali (kata sandi di-hash ulang ke format ringan). Login berikutnya cepat.
+4. **Frontend:** unggah isi folder `frontend/` ke GitHub Pages (termasuk folder baru `assets/materi/`). Setelah itu buka situs, tekan muat ulang keras (atau pasang ulang PWA) supaya service worker v1.4.0 aktif.
+5. **Isi otomatis (sekali):** Pengaturan harus sudah berisi tanggal kegiatan. Lalu menu Tugas > "Isi tugas otomatis", Agenda > "Isi agenda otomatis", Perlengkapan > "Jadikan tugas". Tugas dan agenda hanyalah usulan awal: periksa lalu tetapkan penanggung jawabnya.
+6. **Sebelum hari-H:** hapus game uji (PIN 474030) dan peserta uji (A-001). Nomor sertifikat asli mulai 002.
+7. **Gladi:** jalankan game dengan 20 lalu 50 HP sungguhan (tiga kali: lobi, mulai, tiga soal). Batas Google Apps Script tidak bisa dibuktikan dari uji lokal.

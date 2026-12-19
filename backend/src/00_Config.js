@@ -13,7 +13,7 @@
 var APP = {
   NAME: 'PKM-UNTARA',
   LONG_NAME: 'PKM-UNTARA — Pengabdian Kepada Masyarakat, Universitas Tangerang Raya',
-  VERSION: '1.3.2',
+  VERSION: '1.4.0',
   DEVELOPER: 'Fatur Rizky Fahriansyah',
   COPYRIGHT: 'Copyright (c) 2026 Fatur Rizky Fahriansyah. All rights reserved.',
   TZ: 'Asia/Jakarta'
@@ -55,8 +55,14 @@ var LIMITS = {
   IDEMPOTENCY_CACHE_SEC: 600
 };
 
-/** Iterasi PBKDF2 bawaan. Bisa dinaikkan lewat Script Property PBKDF2_ITER setelah uji hashBench. */
-var DEFAULT_PBKDF2_ITER = 10000;
+/**
+ * Iterasi PBKDF2 bawaan. Apps Script lambat menghitung HMAC: uji di Google sungguhan (v1.3.2) menunjukkan
+ * 1.000 iterasi = 0,6 dtk dan 10.000 iterasi = 4,7 dtk per login. Sandi tetap dilindungi PEPPER rahasia di
+ * Script Properties, salt unik, dan penguncian akun setelah salah berulang. Bisa diubah lewat Script Property PBKDF2_ITER.
+ */
+var DEFAULT_PBKDF2_ITER = 1000;
+/** Jumlah iterasi akun lama yang tidak mencatat iterasinya (sebelum v1.4). */
+var LEGACY_PBKDF2_ITER = 10000;
 
 /** Jenis berkas yang boleh diunggah. */
 var ALLOWED_UPLOAD_MIME = [

@@ -8,7 +8,7 @@
  * app.js — Dashboard panitia (PWA, SPA berbasis hash).
  * Menu tampil sesuai hak akses; keputusan akses tetap di server.
  */
-import { api, apiRaw, apiUrl, setApiUrl, getToken, setToken, clearToken, deviceLabel } from './api.js';
+import { api, prefetch, apiRaw, apiUrl, setApiUrl, getToken, setToken, clearToken, deviceLabel } from './api.js';
 import { esc, $, $$, toast, busy, openDialog, confirmDialog, errorText, icon, dateTime, showMsg, initials, reducedMotion, identityLine } from './ui.js';
 import { registerSW, notifyDevice, setBadge } from './pwa.js';
 import { creditFooter, aboutHtml } from './brand.js';
@@ -20,6 +20,7 @@ import { registrasi, peserta, konsumsi, rundown, inventaris } from './views/hari
 import { materi, dokumentasi, evaluasi } from './views/edukasi.js';
 import { sertifikat, laporan } from './views/hasil.js';
 import { game } from './views/game.js';
+import { proyektor } from './views/proyektor.js';
 import { pengguna, audit, pengaturan, akun } from './views/sistem.js';
 
 const state = { user: null, notif: { items: [], at: 0 } };
@@ -37,7 +38,7 @@ const any = (u, m) => can(u, m, ['K', 'D', 'S', 'A', 'L']);
 
 const ICON_MAP = { beranda: 'home', tugas: 'tasks', agenda: 'calendar', struktur: 'org', pengguna: 'shield', dokumen: 'file', kontak: 'contact', keuangan: 'wallet',
   rundown: 'clipboard', inventaris: 'box', registrasi: 'userplus', peserta: 'idcard', konsumsi: 'coffee', materi: 'book', dokumentasi: 'camera', evaluasi: 'star',
-  sertifikat: 'award', laporan: 'chart', game: 'game', pengaturan: 'sliders', audit: 'activity', uji: 'test', akun: 'user', tentang: 'info' };
+  sertifikat: 'award', laporan: 'chart', proyektor: 'chart', game: 'game', pengaturan: 'sliders', audit: 'activity', uji: 'test', akun: 'user', tentang: 'info' };
 /** Label pendek untuk navigasi bawah HP (agar tidak terpotong dua baris). */
 const SHORT = { registrasi: 'Registrasi', agenda: 'Agenda', beranda: 'Beranda', tugas: 'Tugas' };
 const LOGO = '../assets/img/logo-mark.png';
@@ -62,6 +63,7 @@ const NAV = [
     { id: 'peserta', label: 'Peserta & rekap', show: (u) => can(u, 'peserta', ['K', 'L']), view: peserta }] },
   { group: 'Edukasi', items: [
     { id: 'materi', label: 'Materi & kuis', show: (u) => any(u, 'materi'), view: materi },
+    { id: 'proyektor', label: 'Mode proyektor', show: (u) => any(u, 'materi') || any(u, 'rundown'), view: proyektor },
     { id: 'game', label: 'Game & undian', show: (u) => can(u, 'materi', ['K']) || can(u, 'rundown', ['K']) || can(u, 'evaluasi', ['K']), view: game },
     { id: 'dokumentasi', label: 'Dokumentasi', show: (u) => any(u, 'materi'), view: dokumentasi },
     { id: 'evaluasi', label: 'Evaluasi', show: () => true, view: evaluasi }] },
@@ -140,6 +142,8 @@ async function route() {
   catch (e) { main.innerHTML = `<div class="alert err">${esc(errorText(e))}</div><button class="btn secondary" id="again">Coba lagi</button>`; const b = $('#again'); if (b) b.addEventListener('click', route); }
   finally { main.removeAttribute('aria-busy'); }
   pollNotifications();
+  // Pemanasan di latar: data yang paling sering dibuka disimpan di perangkat agar menu berikutnya langsung tampil.
+  if (!state.warmed) { state.warmed = true; prefetch([['refs'], ['dashboard.summary'], ['crud.list', { entity: 'tugas' }], ['crud.list', { entity: 'agenda' }], ['crud.list', { entity: 'rundown' }]]); }
 }
 
 /** Periksa ulang sesi & data akun ke server; gambar ulang bila role, izin, nama, atau jabatan berubah. */

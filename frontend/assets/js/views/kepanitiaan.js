@@ -9,6 +9,8 @@
 import { api } from '../api.js';
 import { esc, $, $$, toast, busy, openDialog, errorText, badge, dateTime, shortDate, hm, JABATAN_INTI } from '../ui.js';
 import { crudPage, getRefs, refName, viewFile, uploadFile } from '../crud.js';
+import { howto, flow, isiOtomatis } from '../guide.js';
+import { openLampiran, kopLampiran, blokTtd, kakiLampiran, formalTable } from '../print.js';
 
 const TASK_STATUS = ['Belum dimulai', 'Sedang dikerjakan', 'Menunggu pemeriksaan', 'Perlu revisi', 'Selesai', 'Dibatalkan'];
 
@@ -18,7 +20,27 @@ export async function tugas(main, ctx) {
     desc: 'Tugas per divisi dengan PIC, tenggat, status, komentar, dan riwayat. Pengingat dan eskalasi muncul di lonceng notifikasi.',
     filters: ['status', 'division_id', 'pic_member_id', 'prioritas'],
     sub: (r) => (r.pic_member_id ? '' : '<div class="meta">Belum ada PIC</div>'),
-    actions: [{ label: 'Detail & komentar', run: (row, reload) => taskDetail(row, reload) }]
+    actions: [{ label: 'Detail & komentar', run: (row, reload) => taskDetail(row, reload) }],
+    toolbar: () => (ctx.can('tugas', ['K']) ? [{ label: 'Isi tugas otomatis', run: (reload) => isiOtomatis('tugas', reload) }] : []),
+    before: async (box) => {
+      box.innerHTML = howto('tugas', 'Apa itu Tugas dan cara memakainya', `
+        <p class="small">Tugas adalah daftar pekerjaan panitia. Setiap tugas punya <strong>penanggung jawab (PIC)</strong>, <strong>tenggat</strong>, dan <strong>status</strong>. Beranda dan lonceng notifikasi mengingatkan tugas yang mendekati atau melewati tenggat.</p>
+        ${flow([
+          ['Ketua/Sekretariat: isi daftar tugas', 'Tekan "Isi tugas otomatis" untuk memuat tugas persiapan standar, atau "Tambah" untuk tugas sendiri. Aman diulang, tidak menggandakan.'],
+          ['Tetapkan PIC dan tenggat', 'Buka tugas lewat "Ubah", pilih PIC dari daftar panitia. Tugas tanpa PIC ditandai "Belum ada PIC".'],
+          ['PIC memperbarui status', 'Buka "Detail & komentar", ubah status (Belum dimulai, Sedang dikerjakan, Selesai), tulis kendala, atau lampirkan foto bukti.'],
+          ['Pantau dan cetak', 'Pindah ke tampilan "Tabel" untuk daftar resmi, atau "Cetak lampiran" untuk kertas/PDF.']
+        ])}`);
+    },
+    table: { doc: 'Daftar Tugas Panitia', cols: [
+      { h: 'No', cls: 'c', v: (r, no) => String(no) },
+      { h: 'Tugas', v: (r) => r.judul },
+      { h: 'Divisi', v: (r, n, refs) => refName(refs, 'divisions', r.division_id) || '-' },
+      { h: 'PIC', v: (r, n, refs) => refName(refs, 'members', r.pic_member_id) || '-' },
+      { h: 'Tenggat', cls: 'nw', v: (r) => shortDate(r.tenggat) || '-' },
+      { h: 'Prioritas', v: (r) => r.prioritas || '-' },
+      { h: 'Status', v: (r) => r.status || '-' }
+    ] }
   });
 }
 
@@ -72,7 +94,24 @@ export async function agenda(main, ctx) {
       { label: 'Tindak lanjut', show: (r) => canManage && /(^|\n)\s*TL:/i.test(r.notulen || ''), run: (row) => followups(row) },
       { label: 'Lihat notulen', show: (r) => !!r.notulen, run: (row) => openDialog(`<h2>Notulen: ${esc(row.judul)}</h2><div class="small mono">${esc(row.notulen).replace(/\n/g, '<br>')}</div><div class="dialog-actions"><button class="btn" data-close>Tutup</button></div>`) }
     ],
-    toolbar: () => (ctx.can('agenda', ['K', 'L']) ? [{ label: 'Rekap absensi', run: () => attendanceRecap() }] : [])
+    toolbar: () => [].concat(ctx.can('agenda', ['K', 'L']) ? [{ label: 'Rekap absensi', run: () => attendanceRecap() }] : [], canManage ? [{ label: 'Isi agenda otomatis', run: (reload) => isiOtomatis('agenda', reload) }] : []),
+    before: async (box) => {
+      box.innerHTML = howto('agenda', 'Apa itu Agenda dan cara memakainya', `
+        <p class="small">Agenda adalah kalender rapat dan tonggak kegiatan (milestone). Di sini juga tempat <strong>notulen</strong> dan <strong>absensi panitia</strong>.</p>
+        ${flow([
+          ['Buat agenda', 'Tekan "Tambah" atau "Isi agenda otomatis" (usulan jadwal dari tanggal kegiatan; ubah sesuai kesepakatan).'],
+          ['Catat kehadiran', 'Buka "Absensi": panitia mengisi kehadirannya sendiri, Sekretariat bisa mengisi semuanya.'],
+          ['Tulis notulen', 'Isi kolom Notulen lewat "Ubah". Tulis keputusan yang perlu dikerjakan dengan awalan "TL:" di awal baris.'],
+          ['Jadikan tugas', 'Tekan "Tindak lanjut" pada agenda itu untuk mengubah baris "TL:" menjadi tugas lengkap dengan PIC.']
+        ])}`);
+    },
+    table: { doc: 'Jadwal Agenda dan Rapat Panitia', cols: [
+      { h: 'No', cls: 'c', v: (r, no) => String(no) },
+      { h: 'Hari/Tanggal & Waktu', cls: 'nw', v: (r) => dateTime(r.mulai) },
+      { h: 'Jenis', v: (r) => r.jenis || '-' },
+      { h: 'Agenda', v: (r) => r.judul },
+      { h: 'Tempat', v: (r) => r.lokasi || '-' }
+    ] }
   });
 }
 
@@ -136,10 +175,71 @@ async function followups(row) {
 export async function struktur(main, ctx) {
   await crudPage(main, {
     entity: 'divisi', title: 'Struktur & divisi',
-    onReload: async (rows) => { const refs = await getRefs(true); $('#before', main).innerHTML = orgChart(rows, refs); },
+    onReload: async (rows) => { const refs = await getRefs(true); $('#before', main).innerHTML = orgChart(rows, refs); bindLampiran(main); },
     desc: 'Divisi, koordinator, dan ruang kerja divisi. Jabatan kepanitiaan (Ketua, Sekretaris, …) terpisah dari role sistem (hak akses) dan diatur di menu Pengguna.',
     sub: (r, refs) => `<div class="meta">${refs.members.filter((m) => m.division_id === r.id).length} anggota${r.catatan ? ' · ' + esc(r.catatan.slice(0, 80)) : ''}</div>`,
-    before: async (box, rows, refs) => { box.innerHTML = orgChart(rows, refs); }
+    before: async (box, rows, refs) => { box.innerHTML = orgChart(rows, refs); bindLampiran(box); }
+  });
+}
+
+function bindLampiran(scope) {
+  const b = $('#open-struktur', scope);
+  if (b) b.addEventListener('click', lampiranStruktur);
+}
+
+const INTI = ['ketua', 'wakil ketua', 'sekretaris', 'bendahara'];
+const KOLOM = {
+  nama: ['nama', 'nim', 'jabatan', 'divisi'],
+  jabatan: ['jabatan', 'nama', 'nim', 'divisi']
+};
+const KOL = {
+  nama: { h: 'Nama', v: (m) => m.nama },
+  nim: { h: 'NIM', cls: 'nw', v: (m) => m.nim || '-' },
+  jabatan: { h: 'Jabatan', v: (m) => m.jabatan },
+  divisi: { h: 'Divisi', v: (m) => m.divisi || '-' }
+};
+
+function baganCetak(data, anggota) {
+  const by = (j) => anggota.filter((m) => m.jabatan.toLowerCase() === j);
+  const box = (m) => `<div class="lamp-org-box top">${esc(m.jabatan)}<br>${esc(m.nama)}${m.nim ? '<br>NIM ' + esc(m.nim) : ''}</div>`;
+  const ketua = by('ketua');
+  const row2 = [...by('wakil ketua'), ...by('sekretaris'), ...by('bendahara')];
+  const divBoxes = data.divisi.map((d) => {
+    const isi = anggota.filter((m) => m.division_id === d.id && !INTI.includes(m.jabatan.toLowerCase()));
+    const koor = data.anggota.find((m) => m.id === d.koordinator_member_id);
+    if (!isi.length && !koor) return '';
+    return `<div class="lamp-org-box"><h4>${esc(d.nama)}</h4>${koor ? `<div><strong>Koordinator:</strong> ${esc(koor.nama)}${koor.nim ? ' (' + esc(koor.nim) + ')' : ''}</div>` : ''}
+      <ul>${isi.filter((m) => !koor || m.id !== koor.id).map((m) => `<li>${esc(m.nama)}${m.nim ? ' (' + esc(m.nim) + ')' : ''}</li>`).join('')}</ul></div>`;
+  }).join('');
+  return `<div class="lamp-org">
+    ${ketua.length ? `<div class="lamp-org-row">${ketua.map(box).join('')}</div><div class="lamp-org-line"></div>` : ''}
+    ${row2.length ? `<div class="lamp-org-row">${row2.map(box).join('')}</div><div class="lamp-org-line"></div>` : ''}
+    <div class="lamp-org-row">${divBoxes || '<p class="lamp-empty">Divisi belum memiliki anggota.</p>'}</div></div>`;
+}
+
+export async function lampiranStruktur() {
+  const data = await api('struktur.formal', {}, { timeoutMs: 45000 });
+  const anggota = data.anggota.slice().sort((a, b) => a.urut - b.urut || String(a.nama).localeCompare(String(b.nama)));
+  const tanpaNim = anggota.filter((m) => !m.nim).length;
+  await openLampiran({
+    title: 'Struktur dan Susunan Panitia',
+    options: [
+      { key: 'urutan', label: 'Urutan kolom', choices: [['nama', 'Nama · NIM · Jabatan'], ['jabatan', 'Jabatan · Nama · NIM']] },
+      { key: 'susunan', label: 'Susunan', choices: [['bagan', 'Bagan + daftar per divisi'], ['daftar', 'Daftar urut jabatan']] }
+    ],
+    build: async (o) => {
+      const keys = KOLOM[o.urutan].filter((k) => !(o.susunan === 'bagan' && k === 'divisi'));
+      const cols = [{ h: 'No', cls: 'c', v: (m, no) => String(no) }].concat(keys.map((k) => KOL[k]));
+      const sorted = o.susunan === 'bagan'
+        ? anggota.slice().sort((a, b) => String(a.divisi).localeCompare(String(b.divisi)) || a.urut - b.urut || String(a.nama).localeCompare(String(b.nama)))
+        : anggota;
+      const tabel = formalTable(cols, sorted, { group: o.susunan === 'bagan' ? (m) => m.divisi || 'Tanpa divisi' : null, empty: 'Belum ada data panitia. Lengkapi di menu Pengguna.' });
+      return `${await kopLampiran({ judul: 'Struktur dan Susunan Panitia' })}
+        ${o.susunan === 'bagan' ? `<h2>A. Bagan struktur</h2>${baganCetak(data, anggota)}<h2>B. Daftar panitia per divisi</h2>` : '<h2>Daftar panitia</h2>'}
+        ${tabel}
+        <p class="lamp-note">Jumlah panitia aktif: ${anggota.length} orang.${tanpaNim ? ` Catatan: ${tanpaNim} orang belum memiliki NIM di data sistem (ditulis "-"). Lengkapi di menu Pengguna sebelum mencetak final.` : ''}</p>
+        ${await blokTtd()}${kakiLampiran(anggota.length + ' panitia')}`;
+    }
   });
 }
 
@@ -147,7 +247,7 @@ function orgChart(divisions, refs) {
   const name = (id) => refName(refs, 'members', id);
   const ketua = divisions.find((d) => /ketua/i.test(d.nama));
   const inti = JABATAN_INTI.flatMap((j) => refs.members.filter((m) => String(m.jabatan || '').trim().toLowerCase() === j.toLowerCase()));
-  return `<section class="card"><h2>Bagan struktur organisasi</h2>
+  return `<section class="card"><div class="card-row"><h2>Bagan struktur organisasi</h2><button type="button" class="btn secondary" id="open-struktur">Lampiran formal (nama, NIM, jabatan)</button></div>
     <div class="org-card head inti"><h3>Pengurus inti</h3>${inti.map((m) => `<div class="small"><strong>${esc(m.jabatan)}</strong> · ${esc(m.nama)}</div>`).join('') || '<div class="small muted">Jabatan Ketua/Wakil/Sekretaris/Bendahara belum diisi di menu Pengguna.</div>'}</div>
     ${ketua ? `<div class="org-card head"><h3>${esc(ketua.nama)}</h3>${refs.members.filter((m) => m.division_id === ketua.id).map((m) => `<div class="small">${esc(m.nama)}${m.jabatan ? ' · ' + esc(m.jabatan) : ''}</div>`).join('') || '<div class="small muted">Belum ada anggota</div>'}</div>` : ''}
     <div class="org mt-8">${divisions.filter((d) => d !== ketua).map((d) => `<div class="org-card"><h3>${esc(d.nama)}</h3>

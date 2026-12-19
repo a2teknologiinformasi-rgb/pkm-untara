@@ -60,7 +60,7 @@ var Crypto = {
 
   verifyPassword: function (password, user) {
     if (!user || !user.password_hash || !user.salt) return false;
-    var h = Crypto.hashPassword(password, user.salt, user.iterations || DEFAULT_PBKDF2_ITER);
+    var h = Crypto.hashPassword(password, user.salt, user.iterations || LEGACY_PBKDF2_ITER);
     return Util.safeEqual(h.hash, user.password_hash);
   },
 

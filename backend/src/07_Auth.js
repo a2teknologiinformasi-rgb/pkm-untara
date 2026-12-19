@@ -72,7 +72,7 @@ var Auth = {
   createSession: function (user, deviceLabel) {
     var token = Util.randomToken();
     var now = new Date();
-    Db.insert('Sessions', {
+    Db.append('Sessions', {
       user_id: user.id,
       token_hash: Util.sha256Hex(token),
       device_label: Util.cleanText(deviceLabel, 120),
@@ -135,8 +135,8 @@ var Auth = {
       throw new AppError('FORBIDDEN', 'Kata sandi awal sudah kedaluwarsa. Minta Admin membuat kata sandi awal baru.');
     }
     var patchOk = { failed_count: 0, locked_until: '', last_login_at: Util.nowIso() };
-    // Naikkan iterasi hash bila pengaturan sudah dinaikkan.
-    if (!user.must_change_pw && (user.iterations || 0) < Crypto.iterations()) {
+    // Samakan iterasi hash dengan pengaturan (naik atau turun). Turun = login berikutnya jauh lebih cepat.
+    if (!user.must_change_pw && (user.iterations || 0) !== Crypto.iterations()) {
       var h = Crypto.hashPassword(password);
       patchOk.password_hash = h.hash; patchOk.salt = h.salt; patchOk.iterations = h.iterations;
     }

@@ -1,0 +1,71 @@
+{
+ "decks": [
+  {
+   "id": "santun-cerdas",
+   "judul": "Santun dan Cerdas di Dunia Maya",
+   "keterangan": "12 slide, tiga materi (Santun, Cerdas, Bertanggung jawab). Catatan pemateri ada di tiap slide (tombol N).",
+   "slides": [
+    {
+     "file": "slide-01.jpg",
+     "judul": "Pembuka: Santun dan Cerdas di Dunia Maya",
+     "catatan": "Pembukaan. Kegiatan terdiri dari tiga materi yang disampaikan oleh tiga mahasiswa Divisi Materi dan Edukasi."
+    },
+    {
+     "file": "slide-02.jpg",
+     "judul": "Tiga hal yang kita pelajari",
+     "catatan": "Perkenalkan tiga materi dan urutan kegiatan: materi, diskusi kelompok, cek fakta, game, aksi nyata."
+    },
+    {
+     "file": "slide-03.jpg",
+     "judul": "Materi 1: Santun",
+     "catatan": "Ruang digital adalah ruang bersama. Di balik akun ada manusia yang punya perasaan dan martabat. Sila kedua: Kemanusiaan yang adil dan beradab."
+    },
+    {
+     "file": "slide-04.jpg",
+     "judul": "Empat pertanyaan sebelum mengirim",
+     "catatan": "Ajak peserta menjawab keempat pertanyaan untuk contoh komentar. Sebagai simulasi, kelompok mengerjakan lembar kerja kartu kasus komentar."
+    },
+    {
+     "file": "slide-05.jpg",
+     "judul": "Kritik yang baik, izin, dan jejak digital",
+     "catatan": "Kaitkan dengan soal pre-test nomor 2, 3, dan 4."
+    },
+    {
+     "file": "slide-06.jpg",
+     "judul": "Materi 2: Cerdas",
+     "catatan": "Pemateri 2. Bedakan misinformasi dan disinformasi, lalu ajak peserta menilai contoh kabar fiktif buatan panitia."
+    },
+    {
+     "file": "slide-07.jpg",
+     "judul": "Misinformasi dan disinformasi",
+     "catatan": "Soal pre-test nomor 5 sampai 8 berkaitan dengan slide ini."
+    },
+    {
+     "file": "slide-08.jpg",
+     "judul": "Lima langkah cek fakta",
+     "catatan": "Praktik cek fakta berkelompok memakai lembar kerja dan contoh kabar fiktif buatan panitia."
+    },
+    {
+     "file": "slide-09.jpg",
+     "judul": "Materi 3: Bertanggung jawab",
+     "catatan": "Pemateri 3. Kebebasan berpendapat punya batas. Setiap pengguna bertanggung jawab atas apa yang ditulis dan dibagikan."
+    },
+    {
+     "file": "slide-10.jpg",
+     "judul": "Hak dan kewajiban warga digital",
+     "catatan": "Batas kebebasan berpendapat: tidak boleh menghina, memfitnah, mengancam, atau menyebarkan kebencian."
+    },
+    {
+     "file": "slide-11.jpg",
+     "judul": "Jika mengalami atau melihat perundungan",
+     "catatan": "Soal pre-test nomor 11 berkaitan dengan slide ini."
+    },
+    {
+     "file": "slide-12.jpg",
+     "judul": "Ikrar kita",
+     "catatan": "Peserta mengisi kartu ikrar pada sesi aksi nyata, bersama pembuatan poster kelompok."
+    }
+   ]
+  }
+ ]
+}

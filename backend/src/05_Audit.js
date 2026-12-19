@@ -13,7 +13,7 @@ var Audit = {
    */
   log: function (ctx, aksi, tabel, recordId, ringkasan) {
     try {
-      Db.insert('AuditLogs', {
+      Db.append('AuditLogs', {
         waktu: Util.nowIso(),
         user_id: ctx && ctx.user ? ctx.user.id : '',
         nama_user: ctx && ctx.member ? ctx.member.nama : '',

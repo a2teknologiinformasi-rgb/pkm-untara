@@ -12,6 +12,52 @@
 var Db = (function () {
   var _ss = null;
   var _tableCache = {}; // sheetName -> {headers, rows(objects), rowIndexById}
+  var _fresh = false;   // true di dalam lock: baca langsung dari Sheets (tidak memakai cache lintas-permintaan)
+  var _hdrCache = {};   // sheetName -> header (untuk append cepat)
+
+  // ---- Cache lintas-permintaan (L2) ------------------------------------------------------------
+  // Membaca satu sheet dari Sheets butuh 0,3–1 dtk. Tabel kecil/sedang disimpan di CacheService
+  // dengan nomor versi per tabel; setiap tulis menaikkan versi sehingga cache lama tidak pernah dipakai.
+  // Aksi tulis (di dalam lock) selalu membaca langsung dari Sheets agar tidak ada data basi.
+  var L2_TTL = 600;
+  var L2_CHUNK = 85000;
+  var L2_MAX_CHUNKS = 6;
+  var L2_SKIP = { AuditLogs: 1, Sessions: 1, GameAnswers: 1, GamePlayers: 1, _PocLog: 1 };
+
+  function l2() { try { return CacheService.getScriptCache(); } catch (e) { return null; } }
+  function l2Ver(c, name, create) {
+    var v = c.get('tv:' + name);
+    if (!v && create) { v = String(Date.now()) + Math.floor(Math.random() * 1000); c.put('tv:' + name, v, 21600); }
+    return v;
+  }
+  function l2Bump(name) {
+    var c = l2();
+    if (!c) return;
+    try { c.put('tv:' + name, String(Date.now()) + Math.floor(Math.random() * 1000), 21600); } catch (e) { /* abaikan */ }
+  }
+  function l2Read(c, name, ver) {
+    try {
+      var meta = c.get('tb:' + name + ':' + ver + ':n');
+      if (!meta) return null;
+      var n = parseInt(meta, 10), keys = [];
+      for (var i = 0; i < n; i++) keys.push('tb:' + name + ':' + ver + ':' + i);
+      var got = c.getAll(keys), raw = '';
+      for (var j = 0; j < n; j++) { var part = got[keys[j]]; if (part === undefined || part === null) return null; raw += part; }
+      return JSON.parse(raw);
+    } catch (e) { return null; }
+  }
+  function l2Write(c, name, ver, headers, rows) {
+    try {
+      var compact = { h: headers, r: rows.map(function (o) { var a = [o.__row]; for (var i = 0; i < headers.length; i++) a.push(o[headers[i]]); return a; }) };
+      var raw = JSON.stringify(compact);
+      var n = Math.ceil(raw.length / L2_CHUNK);
+      if (n > L2_MAX_CHUNKS) return; // terlalu besar: tetap baca dari Sheets
+      var put = {};
+      for (var i = 0; i < n; i++) put['tb:' + name + ':' + ver + ':' + i] = raw.substring(i * L2_CHUNK, (i + 1) * L2_CHUNK);
+      put['tb:' + name + ':' + ver + ':n'] = String(n);
+      c.putAll(put, L2_TTL);
+    } catch (e) { /* cache opsional */ }
+  }
 
   function ss() {
     if (_ss) return _ss;
@@ -69,6 +115,28 @@ var Db = (function () {
   /** Muat seluruh isi sheet sekali per eksekusi. */
   function load(name) {
     if (_tableCache[name]) return _tableCache[name];
+    var l2c = null, ver = null;
+    if (!L2_SKIP[name] && schemaOf(name)) {
+      l2c = l2();
+      if (l2c) {
+        ver = l2Ver(l2c, name, true);
+        if (!_fresh) {
+          var hit = l2Read(l2c, name, ver);
+          if (hit) {
+            var rowsHit = [], idxHit = {};
+            for (var q = 0; q < hit.r.length; q++) {
+              var o = {};
+              for (var k = 0; k < hit.h.length; k++) o[hit.h[k]] = hit.r[q][k + 1];
+              o.__row = hit.r[q][0];
+              rowsHit.push(o);
+              if (o.id) idxHit[o.id] = rowsHit.length - 1;
+            }
+            _tableCache[name] = { headers: hit.h, rows: rowsHit, rowIndexById: idxHit };
+            return _tableCache[name];
+          }
+        }
+      }
+    }
     var sh = sheet(name);
     var lastRow = sh.getLastRow();
     var lastCol = sh.getLastColumn();
@@ -89,6 +157,7 @@ var Db = (function () {
       }
     }
     _tableCache[name] = { headers: headers, rows: rows, rowIndexById: rowIndexById };
+    if (l2c && ver && !_fresh) l2Write(l2c, name, ver, headers, rows);
     return _tableCache[name];
   }
 
@@ -105,7 +174,16 @@ var Db = (function () {
 
   return {
     /** Lupakan cache (dipakai setelah setup atau di uji). */
-    reset: function () { _ss = null; _tableCache = {}; },
+    reset: function () { _ss = null; _tableCache = {}; _hdrCache = {}; _fresh = true; },
+
+    /** Awal setiap permintaan: kosongkan cache memori; baca boleh memakai cache lintas-permintaan. */
+    beginRequest: function () { _ss = null; _tableCache = {}; _hdrCache = {}; _fresh = false; },
+
+    /** Buang semua cache tabel (setelah setup/migrasi, atau bila Sheets diedit manual). */
+    invalidateAll: function () {
+      _tableCache = {}; _hdrCache = {};
+      Object.keys(getSchema()).forEach(function (n) { l2Bump(n); });
+    },
 
     spreadsheet: ss,
     sheet: sheet,
@@ -158,6 +236,7 @@ var Db = (function () {
       var start = sh.getLastRow() + 1;
       var matrix = prepared.map(function (o) { return toRow(name, t.headers, o); });
       sh.getRange(start, 1, matrix.length, t.headers.length).setValues(matrix);
+      l2Bump(name);
       prepared.forEach(function (o, i) {
         var stored = {};
         t.headers.forEach(function (h) { stored[h] = decode(matrix[i][t.headers.indexOf(h)], typeMap(name)[h] || 'string'); });
@@ -170,6 +249,39 @@ var Db = (function () {
 
     insert: function (name, obj, actorId) {
       return this.insertMany(name, [obj], actorId)[0];
+    },
+
+    /**
+     * Tambah satu baris TANPA memuat seluruh isi sheet (untuk log yang terus tumbuh: audit, sesi).
+     * Mengembalikan baris yang ditulis. Bila tabel sudah termuat di eksekusi ini, cache memori ikut diperbarui.
+     */
+    append: function (name, obj, actorId) {
+      var sh = sheet(name);
+      var headers = _hdrCache[name];
+      if (!headers) {
+        var lc = sh.getLastColumn();
+        headers = lc > 0 ? sh.getRange(1, 1, 1, lc).getValues()[0].map(String) : [];
+        _hdrCache[name] = headers;
+      }
+      var row = {};
+      Object.keys(obj).forEach(function (k) { row[k] = obj[k]; });
+      var has = function (c) { return headers.indexOf(c) !== -1; };
+      if (!row.id) row.id = Util.uuid();
+      if (has('created_at') && !row.created_at) row.created_at = Util.nowIso();
+      if (has('created_by') && !row.created_by) row.created_by = actorId || '';
+      if (has('kegiatan_id') && !row.kegiatan_id) row.kegiatan_id = Db.activeEventId();
+      var start = sh.getLastRow() + 1;
+      var types = typeMap(name);
+      var cells = headers.map(function (h) { return encode(row[h], types[h] || 'string'); });
+      sh.getRange(start, 1, 1, headers.length).setValues([cells]);
+      l2Bump(name);
+      var stored = { __row: start };
+      headers.forEach(function (h, i) { stored[h] = decode(cells[i], types[h] || 'string'); });
+      if (_tableCache[name]) {
+        _tableCache[name].rows.push(stored);
+        _tableCache[name].rowIndexById[stored.id] = _tableCache[name].rows.length - 1;
+      }
+      return clean(stored);
     },
 
     /** Ubah baris berdasarkan id. Menulis satu baris penuh (satu setValues). */
@@ -185,6 +297,7 @@ var Db = (function () {
       if (t.headers.indexOf('updated_by') !== -1 && actorId) merged.updated_by = actorId;
       var row = toRow(name, t.headers, merged);
       sheet(name).getRange(current.__row, 1, 1, t.headers.length).setValues([row]);
+      l2Bump(name);
       var stored = { __row: current.__row };
       t.headers.forEach(function (h, i) { stored[h] = decode(row[i], typeMap(name)[h] || 'string'); });
       t.rows[idx] = stored;
@@ -263,6 +376,7 @@ var Db = (function () {
         }
       });
       _tableCache = {};
+      Object.keys(schema).forEach(function (n) { l2Bump(n); });
       return report;
     }
   };

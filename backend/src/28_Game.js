@@ -131,16 +131,17 @@ var Game = {
     var durasi = Math.max(5, Math.min(120, parseInt(d.durasi, 10) || 20));
     var maks = Math.max(1, Math.min(50, parseInt(d.maks, 10) || 10));
     var identitas = d.identitas === 'bebas' ? 'bebas' : 'nomor';
-    var rows = Crud.activeRows({ sheet: 'Questions' }).filter(function (q) { return q.bank === bank; });
-    if (!rows.length) throw new AppError('BAD_REQUEST', 'Bank soal "' + bank + '" belum berisi soal.');
+    var semua = bank === '*';
+    var rows = Crud.activeRows({ sheet: 'Questions' }).filter(function (q) { return semua || q.bank === bank; });
+    if (!rows.length) throw new AppError('BAD_REQUEST', semua ? 'Belum ada soal di bank soal mana pun.' : 'Bank soal "' + bank + '" belum berisi soal.');
     if (d.acak !== false) Game.shuffle(rows);
     var qs = rows.slice(0, maks).map(function (q) {
       return { id: q.id, pertanyaan: q.pertanyaan, opsi: q.opsi_json || [], kunci: Number(q.kunci), pembahasan: q.pembahasan || '' };
     });
     var pin = Game.newPin();
-    var judul = Util.cleanText(d.judul, 100) || ('Game ' + bank);
+    var judul = Util.cleanText(d.judul, 100) || ('Game ' + (semua ? 'semua bank soal' : bank));
     var row = Db.insert('GameSessions', {
-      pin: pin, judul: judul, bank: bank, mode: mode, identitas: identitas, status: 'lobby', jumlah_soal: qs.length,
+      pin: pin, judul: judul, bank: semua ? 'Semua bank' : bank, mode: mode, identitas: identitas, status: 'lobby', jumlah_soal: qs.length,
       durasi: durasi, host_member_id: ctx.user.member_id || '', mulai_at: '', selesai_at: '', jumlah_pemain: 0, juara_json: []
     }, ctx.user.id);
     var st = { id: row.id, pin: pin, judul: judul, mode: mode, identitas: identitas, status: 'lobby', idx: -1, total: qs.length,
@@ -186,7 +187,9 @@ var Game = {
     var st = Game.state(sid);
     if (st.status !== 'lobby') return Game.hostView(ctx, d);
     if (!Game.players(sid).length) throw new AppError('BAD_REQUEST', 'Belum ada pemain yang bergabung.');
-    Db.update('GameSessions', sid, { status: 'berjalan', mulai_at: Util.nowIso() }, ctx.user.id);
+    // Tanpa menulis ke Sheets (lambat, antre kunci). Waktu mulai dicatat di cache dan disimpan permanen saat game diakhiri.
+    st.mulaiIso = Util.nowIso();
+    Game.put(sid, 'st', st);
     if (st.mode === 'mandiri') {
       st.status = 'berjalan';
       st.startedAt = Date.now();
@@ -203,7 +206,7 @@ var Game = {
     if (st.mode !== 'live') throw new AppError('BAD_REQUEST', 'Mode mandiri tidak memakai tombol soal berikutnya.');
     if (st.status === 'soal') throw new AppError('CONFLICT', 'Tampilkan jawaban soal ini terlebih dahulu.');
     if (st.status === 'selesai') return Game.hostView(ctx, d);
-    if (st.idx + 1 >= st.total) return Game.finish(ctx, d);
+    if (st.idx + 1 >= st.total) return withLock(function () { return Game.finish(ctx, d); }); // menyimpan permanen: perlu kunci
     st.idx += 1;
     st.status = 'soal';
     st.startedAt = Date.now();
@@ -258,7 +261,7 @@ var Game = {
     Game.canHost(ctx);
     var sid = String(d.sid || '');
     var pl = Game.players(sid).filter(function (p) {
-      if (p.id === d.playerId) { Game.cache().remove(Game.key(sid, 'pn:' + p.kunci)); return false; }
+      if (p.id === d.playerId) { Game.cache().remove(Game.key(sid, 'pn:' + p.kunci)); Game.cache().remove(Game.key(sid, 'pp:' + p.id)); return false; }
       return true;
     });
     Game.put(sid, 'pl', pl);
@@ -307,7 +310,7 @@ var Game = {
     if (pRows.length) Db.insertMany('GamePlayers', pRows, ctx.user.id);
     if (aRows.length) Db.insertMany('GameAnswers', aRows, ctx.user.id);
     Db.update('GameSessions', sid, {
-      status: 'selesai', selesai_at: Util.nowIso(), jumlah_pemain: pl.length,
+      status: 'selesai', mulai_at: st.mulaiIso || '', selesai_at: Util.nowIso(), jumlah_pemain: pl.length,
       juara_json: board.slice(0, 3).map(function (r) { return { nama: r.nama, kelas: r.kelas, skor: r.skor }; })
     }, ctx.user.id);
     st.status = 'selesai';
@@ -382,25 +385,47 @@ var Game = {
       }
       if (ex) throw new AppError('CONFLICT', 'Nomor ini sudah dipakai bermain di perangkat lain. Minta bantuan pembawa acara bila keliru.');
     }
-    if (st.identitas === 'bebas' && pl.some(function (p) { return p.nama.toLowerCase() === who.nama.toLowerCase(); })) {
-      who.nama = who.nama + ' ' + (pl.length + 1);
-    }
-    if (pl.length >= GAME_MAX_PLAYERS) throw new AppError('CONFLICT', 'Pemain sudah penuh (' + GAME_MAX_PLAYERS + ').');
-    var p = { id: Util.uuid().substring(0, 12), token: Util.randomToken(), device: device, urut: st.nextUrut || pl.length + 1,
-      nama: who.nama, kelas: who.kelas, nomor: who.nomor, participant_id: who.participant_id, kunci: who.kunci };
-    pl.push(p);
-    Game.put(sid, 'pl', pl);
-    Game.cache().put(Game.key(sid, 'pn:' + who.kunci), p.id, GAME_TTL);
-    if (st.mode === 'mandiri') Game.put(sid, 'ps:' + p.id, { i: 0, s: 0, b: 0, k: 0, servedAt: 0, ans: [] });
-    st.nextUrut = p.urut + 1;
-    Game.bump(sid, st);
+    // Bagian kritis singkat: hanya baca-ubah-tulis daftar pemain di cache (puluhan milidetik).
+    // Pencarian peserta di atas sudah selesai SEBELUM kunci diambil, jadi 50 pemain yang masuk bersamaan tidak saling menunggu lama.
+    var p = Game.withPlayersLock(function () {
+      var cur = Game.players(sid);
+      var again = Game.cache().get(Game.key(sid, 'pn:' + who.kunci));
+      if (again) {
+        var ex2 = cur.filter(function (x) { return x.id === again; })[0];
+        if (ex2 && (ex2.device === device || (d.token && d.token === ex2.token))) return ex2;
+        if (ex2) throw new AppError('CONFLICT', 'Nomor ini sudah dipakai bermain di perangkat lain. Minta bantuan pembawa acara bila keliru.');
+      }
+      if (st.identitas === 'bebas' && cur.some(function (x) { return x.nama.toLowerCase() === who.nama.toLowerCase(); })) {
+        who.nama = who.nama + ' ' + (cur.length + 1);
+      }
+      if (cur.length >= GAME_MAX_PLAYERS) throw new AppError('CONFLICT', 'Pemain sudah penuh (' + GAME_MAX_PLAYERS + ').');
+      var urut = 1;
+      cur.forEach(function (x) { if ((x.urut || 0) >= urut) urut = x.urut + 1; });
+      var np = { id: Util.uuid().substring(0, 12), token: Util.randomToken(), device: device, urut: urut,
+        nama: who.nama, kelas: who.kelas, nomor: who.nomor, participant_id: who.participant_id, kunci: who.kunci };
+      cur.push(np);
+      Game.put(sid, 'pl', cur);
+      Game.cache().put(Game.key(sid, 'pn:' + who.kunci), np.id, GAME_TTL);
+      Game.cache().put(Game.key(sid, 'pp:' + np.id), JSON.stringify(np), GAME_TTL);
+      if (st.mode === 'mandiri') Game.put(sid, 'ps:' + np.id, { i: 0, s: 0, b: 0, k: 0, servedAt: 0, ans: [] });
+      return np;
+    });
     return { sid: sid, playerId: p.id, token: p.token, nama: p.nama, mode: st.mode, judul: st.judul };
+  },
+
+  /** Kunci singkat untuk mengubah daftar pemain (bukan kunci panjang milik penulisan Sheets). */
+  withPlayersLock: function (fn) {
+    var lock = LockService.getScriptLock();
+    if (!lock.tryLock(10000)) throw new AppError('RATE_LIMITED', 'Banyak pemain masuk bersamaan. Coba lagi sebentar.');
+    try { return fn(); } finally { lock.releaseLock(); }
   },
 
   auth: function (d) {
     var sid = String(d.sid || '');
     var st = Game.state(sid);
-    var p = Game.players(sid).filter(function (x) { return x.id === d.playerId; })[0];
+    var pid = String(d.playerId || '');
+    var raw = pid ? Game.cache().get(Game.key(sid, 'pp:' + pid)) : null;
+    var p = raw ? JSON.parse(raw) : Game.players(sid).filter(function (x) { return x.id === d.playerId; })[0];
     if (!p || !d.token || !Util.safeEqual(String(d.token), p.token)) throw new AppError('UNAUTHENTICATED', 'Sesi game tidak dikenal. Gabung lagi dengan PIN.');
     return { sid: sid, st: st, p: p };
   },
@@ -463,15 +488,23 @@ var Game = {
       if (parseInt(d.idx, 10) !== ps.i) throw new AppError('CONFLICT', 'Soal sudah dijawab.');
       var qs = Game.get(sid, 'qs');
       var q = qs[ps.i];
-      var ms = ps.servedAt ? now - ps.servedAt : st.durasi * 1000;
+      // Waktu jawab: ukuran dari HP (cms) dibatasi waktu nyata sejak server mengirim hasil soal sebelumnya,
+      // sehingga tidak bisa lebih lama dari kenyataan dan tidak mungkin di bawah 0,4 dtk.
+      var base = ps.servedAt || ps.pendingFrom || 0;
+      var elapsed = base ? now - base : st.durasi * 1000;
+      var cms = Number(d.cms);
+      var ms = isFinite(cms) && d.cms !== undefined && d.cms !== null && d.cms !== '' ? Math.max(400, Math.min(cms, elapsed)) : elapsed;
       var telat = ms > st.durasi * 1000 + 1500;
       var ok = !telat && pilihan === q.kunci;
       ps.k = ok ? ps.k + 1 : 0;
       var poin = Game.points(ok, ms, st.durasi * 1000, ps.k);
       ps.ans.push({ i: ps.i, q: q.id, p: telat ? 0 : pilihan, b: ok, poin: poin, ms: Math.min(ms, st.durasi * 1000) });
-      ps.s += poin; ps.b += ok ? 1 : 0; ps.i += 1; ps.servedAt = 0;
+      ps.s += poin; ps.b += ok ? 1 : 0; ps.i += 1; ps.servedAt = 0; ps.pendingFrom = now;
       Game.put(sid, 'ps:' + p.id, ps);
-      return { benar: ok, telat: telat, kunci: q.kunci, pembahasan: q.pembahasan, poin: poin, skor: ps.s, beruntun: ps.k, sisa: st.total - ps.i };
+      var nq = ps.i < st.total ? qs[ps.i] : null;
+      // Soal berikutnya ikut dikirim agar HP tidak perlu meminta lagi (satu perjalanan ke server lebih singkat).
+      return { benar: ok, telat: telat, kunci: q.kunci, pembahasan: q.pembahasan, poin: poin, skor: ps.s, beruntun: ps.k, sisa: st.total - ps.i,
+        berikut: nq ? { idx: ps.i, pertanyaan: nq.pertanyaan, opsi: nq.opsi } : null };
     }
     if (st.status !== 'soal' || parseInt(d.idx, 10) !== st.idx) throw new AppError('CONFLICT', 'Waktu menjawab soal ini sudah habis.');
     if (now > st.endsAt + 1500) throw new AppError('CONFLICT', 'Waktu habis.');
@@ -488,16 +521,16 @@ var Game = {
   var A = {
     'game.create':  { write: true, fn: function (c, d) { return Game.create(c, d); } },
     'game.host':    { fn: function (c, d) { return Game.hostView(c, d); } },
-    'game.start':   { write: true, fn: function (c, d) { return Game.start(c, d); } },
-    'game.next':    { write: true, fn: function (c, d) { return Game.next(c, d); } },
-    'game.reveal':  { write: true, fn: function (c, d) { return Game.reveal(c, d); } },
+    'game.start':   { fn: function (c, d) { return Game.start(c, d); } },
+    'game.next':    { fn: function (c, d) { return Game.next(c, d); } },
+    'game.reveal':  { fn: function (c, d) { return Game.reveal(c, d); } },
     'game.kick':    { write: true, fn: function (c, d) { return Game.kick(c, d); } },
     'game.finish':  { write: true, fn: function (c, d) { return Game.finish(c, d); } },
     'game.list':    { fn: function (c) { return Game.list(c); } },
     'game.results': { fn: function (c, d) { return Game.results(c, d); } },
     'game.wheelNames': { fn: function (c) { return Game.wheelNames(c); } },
     // publik (tanpa login)
-    'game.join':    { auth: false, write: true, rate: true, rateGlobal: 900, fn: function (c, d) { return Game.join(d); } },
+    'game.join':    { auth: false, rate: true, rateGlobal: 900, fn: function (c, d) { return Game.join(d); } },
     'game.state':   { auth: false, rate: true, rateMax: GAME_STATE_RATE, fn: function (c, d) { return Game.playerState(d); } },
     'game.answer':  { auth: false, rate: true, rateMax: GAME_STATE_RATE, fn: function (c, d) { return Game.answer(d); } }
   };

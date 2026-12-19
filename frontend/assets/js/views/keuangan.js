@@ -7,7 +7,8 @@
  * Keuangan: ringkasan, iuran bertahap, pembayaran, pemasukan, pengeluaran (pengajuan -> verifikasi -> persetujuan -> pembayaran),
  * anggaran vs realisasi, rekonsiliasi kas.
  */
-import { api } from '../api.js';
+import { api, apiSWR } from '../api.js';
+import { howto, flow } from '../guide.js';
 import { esc, $, $$, toast, busy, openDialog, confirmDialog, errorText, badge, money, bars, tabs, dateTime } from '../ui.js';
 import { crudPage, getRefs, refName, uploadFile, viewFile } from '../crud.js';
 
@@ -20,7 +21,40 @@ export async function keuangan(main, ctx) {
   let active = sessionStorage.getItem('pkm.tabKeu');
   if (!list.some((t) => t.id === active)) active = list[0].id;
   main.innerHTML = `<div class="page-head"><div><h1>Keuangan</h1><p class="muted small">Saldo resmi hanya berkurang oleh pengeluaran yang sudah disetujui Ketua dan dibayar dengan bukti.</p></div></div>
+    <div id="act"></div>
+    ${howto('keuangan', 'Panduan keuangan: siapa mengerjakan apa', `
+      <p class="small">Ada tiga jenis catatan uang. Yang <strong>mencatat langsung</strong> hanya Bendahara; panitia lain tidak perlu menginput pembayarannya sendiri.</p>
+      ${flow([
+        ['Iuran panitia (uang masuk dari anggota)', 'Anggota menyerahkan iuran ke Bendahara (tunai atau transfer). Bendahara membuka tab Iuran, menekan "Catat pembayaran", dan bukti bisa difoto. Status Belum bayar/Sebagian/Lunas dihitung otomatis. Anggota hanya melihat "Iuran saya".'],
+        ['Pemasukan lain (donasi, sisa dana, dll.)', 'Bendahara mencatat langsung di tab Pemasukan lain beserta bukti.'],
+        ['Pengeluaran (belanja)', 'Penanggung jawab divisi: tab Pengeluaran > Tambah (isi kebutuhan, nominal, foto nota) > "Kirim pengajuan".'],
+        ['Verifikasi Bendahara', 'Bendahara memeriksa kelengkapan dan kesesuaian dengan anggaran, lalu menekan "Verifikasi".'],
+        ['Persetujuan Ketua', 'Ketua menekan "Putuskan" lalu memilih Disetujui, Perlu revisi, atau Ditolak. Tombol ini hanya muncul untuk akun dengan role Ketua. Pengajuan yang menunggu Anda tampil di kartu "Perlu tindakan Anda" di atas.'],
+        ['Pembayaran', 'Setelah disetujui, Bendahara membayar, menekan "Catat dibayar", dan melampirkan nota. Baru saat itu saldo resmi berkurang. Pengajuan yang belum disetujui tidak mengurangi saldo.']
+      ])}`)}
     ${tabs(list, active)}<div id="tab"></div>`;
+  // Kartu "Perlu tindakan Anda": pengajuan yang menunggu keputusan/verifikasi/pembayaran, dari cache dulu lalu diperbarui.
+  const paintAction = (rows) => {
+    if (!main.isConnected) return;
+    const st = (s) => rows.filter((r) => r.status_pengajuan === s).length;
+    const ketua = ctx.isKetua;
+    const items = [];
+    if (ketua) { const n = st('Diajukan') + st('Diverifikasi'); if (n) items.push(`<strong>${n}</strong> pengajuan menunggu keputusan Anda sebagai Ketua`); }
+    if (manage) {
+      if (st('Diajukan')) items.push(`<strong>${st('Diajukan')}</strong> pengajuan perlu diverifikasi Bendahara`);
+      const bayar = rows.filter((r) => r.status_pengajuan === 'Disetujui' && r.status_pembayaran === 'Belum dibayar').length;
+      if (bayar) items.push(`<strong>${bayar}</strong> pengajuan disetujui, menunggu dibayar dan diberi nota`);
+    }
+    const mine = rows.filter((r) => ['Draf', 'Perlu revisi'].includes(r.status_pengajuan) && r._canEdit).length;
+    if (mine) items.push(`<strong>${mine}</strong> pengajuan Anda belum dikirim atau perlu revisi`);
+    const box = $('#act', main);
+    box.innerHTML = items.length
+      ? `<div class="alert warn"><strong>Perlu tindakan Anda</strong><ul class="mb-0">${items.map((i) => `<li>${i}</li>`).join('')}</ul><button class="btn small mt-8" id="go-peng">Buka tab Pengeluaran</button></div>`
+      : '';
+    const go = $('#go-peng', main);
+    if (go) go.addEventListener('click', () => { const t = $('[data-tab="pengeluaran"]', main); if (t) t.click(); });
+  };
+  apiSWR('crud.list', { entity: 'pengeluaran' }, { onUpdate: paintAction }).then(paintAction).catch(() => {});
   const show = async (id) => {
     sessionStorage.setItem('pkm.tabKeu', id);
     $$('.tab', main).forEach((t) => t.classList.toggle('active', t.dataset.tab === id));
@@ -111,8 +145,16 @@ const TABS = {
     const isKetua = ctx.isKetua; // persetujuan pengeluaran = kewenangan Ketua, bukan Admin sistem
     await crudPage(box, {
       entity: 'pengeluaran', title: 'Pengeluaran', folder: 'keuangan', filters: ['status_pengajuan', 'status_pembayaran', 'budget_id'],
-      desc: 'Alur: Draf → Diajukan → Diverifikasi Bendahara → Disetujui Ketua → Dibayar (wajib nota/kuitansi).',
+      desc: 'Alur: Draf → Diajukan → Diverifikasi Bendahara → Disetujui Ketua → Dibayar (wajib nota/kuitansi). Saldo hanya berkurang setelah Dibayar.',
       titleField: 'penerima',
+      table: { doc: 'Daftar Pengeluaran Kegiatan', cols: [
+        { h: 'No', cls: 'c', v: (r, no) => String(no) },
+        { h: 'Penerima', v: (r) => r.penerima },
+        { h: 'Keperluan', v: (r) => r.deskripsi || '-' },
+        { h: 'Nominal', cls: 'nw', v: (r) => money(r.nominal) },
+        { h: 'Pengajuan', v: (r) => r.status_pengajuan || '-' },
+        { h: 'Pembayaran', v: (r) => r.status_pembayaran || '-' }
+      ] },
       sub: (r) => `<div class="meta">${esc(r.deskripsi || '')}</div>`,
       actions: [
         { label: 'Kirim pengajuan', show: (r) => ['Draf', 'Perlu revisi'].includes(r.status_pengajuan) && r._canEdit, run: async (row, reload) => { await api('finance.submit', { id: row.id }); toast('Pengajuan dikirim.', 'ok'); reload(); } },
@@ -152,18 +194,17 @@ async function bulkDues(reload) {
   const have = new Set(existing.map((x) => x.member_id));
   const todo = refs.members.filter((m) => !have.has(m.id));
   if (!todo.length) return toast('Semua anggota aktif sudah punya data iuran.');
-  const d = openDialog(`<h2>Isi kewajiban iuran</h2><p class="muted small">${todo.length} anggota belum punya data iuran.</p>
-    <form id="bd"><div class="field"><label for="bd-n">Nominal per anggota (Rp)</label><input id="bd-n" type="number" inputmode="numeric" min="0" required></div>
+  const d = openDialog(`<h2>Isi kewajiban iuran</h2><p class="muted small">${todo.length} anggota belum punya data iuran. Semua dibuat sekaligus.</p>
+    <form id="bd"><div class="field"><label for="bd-n">Nominal per anggota (Rp)</label><input id="bd-n" type="number" inputmode="numeric" min="0" value="50000" required><div class="hint">Usulan Rp50.000 sesuai proposal (29 panitia). Ubah bila berbeda.</div></div>
     <div class="field"><label for="bd-j">Jatuh tempo (opsional)</label><input id="bd-j" type="date"></div>
     <div class="dialog-actions"><button type="button" class="btn secondary" data-close>Batal</button><button class="btn" type="submit">Simpan untuk ${todo.length} anggota</button></div></form>`);
   $('#bd', d).addEventListener('submit', async (e) => {
     e.preventDefault();
     const done = busy(e.submitter, 'Menyimpan…');
-    let n = 0;
-    for (const m of todo) {
-      try { await api('crud.save', { entity: 'iuran', record: { member_id: m.id, nominal_kewajiban: $('#bd-n', d).value, jatuh_tempo: $('#bd-j', d).value } }); n++; } catch (err) { toast(m.nama + ': ' + errorText(err), 'err'); }
-    }
-    toast(`${n} data iuran dibuat.`, 'ok'); d.close(); reload(); done();
+    try {
+      const r = await api('finance.bulkDues', { nominal: $('#bd-n', d).value, jatuh_tempo: $('#bd-j', d).value }, { timeoutMs: 60000 });
+      toast(`${r.dibuat} data iuran dibuat.`, 'ok'); d.close(); reload();
+    } catch (err) { toast(errorText(err), 'err'); done(); }
   });
 }
 

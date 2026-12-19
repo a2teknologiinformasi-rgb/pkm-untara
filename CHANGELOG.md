@@ -3,6 +3,18 @@
 PKM-UNTARA Management System — Copyright (c) 2026 Fatur Rizky Fahriansyah. All rights reserved.
 Seluruh versi di bawah dirancang dan dikembangkan oleh **Fatur Rizky Fahriansyah** (System Designer, Developer & Project Creator).
 
+## 1.4.0 — 18 Desember 2026 (kecepatan, lampiran cetak, mode proyektor, game; backend + frontend)
+
+Dari evaluasi panitia: situs terasa lambat, rundown/struktur/laporan hanya berbentuk kartu, materi hanya teks, game kurang responsif, dialog terlalu besar, fitur Tugas/Perlengkapan/Keuangan sulit dipahami.
+
+- **Kecepatan (backend):** cache tabel lintas permintaan (CacheService, dibatalkan otomatis saat ada tulisan), `Db.append` untuk audit/sesi tanpa memuat seluruh sheet, iterasi PBKDF2 bawaan 1.000 (akun lama 10.000 tetap bisa masuk dan di-hash ulang), `finance.bulkDues` satu permintaan.
+- **Kecepatan (frontend):** cache stale-while-revalidate, memuat meta/referensi/daftar paralel, simpan dan hapus tampil seketika (optimistis), pemanasan data di latar, gambar dari cache lebih dulu.
+- **Game:** `game.join/start/next/reveal` tidak lagi memakai kunci global; start tidak menulis Sheets; jawaban mandiri membawa soal berikutnya dan waktu jawab dari HP (dibatasi server); polling adaptif; pilihan "Semua bank" (22 soal); papan peringkat animasi naik/turun, hitung skor, konfeti juara.
+- **Lampiran formal cetak:** rundown, tugas, agenda, perlengkapan, struktur (nama-NIM-jabatan atau jabatan-nama-NIM, bagan), laporan akhir.
+- **Mode proyektor:** slide materi layar penuh dan video YouTube materi.
+- **Panduan dan isi otomatis:** tugas (31), agenda (9), tugas dari perlengkapan dan konsumsi; panduan Keuangan dan kartu "Perlu tindakan Anda".
+- **Dialog** lebih kecil.
+
 ## 1.3.2 — 18 Desember 2026 (desain sertifikat; frontend + perubahan kecil di backend)
 
 ### Dasar permintaan

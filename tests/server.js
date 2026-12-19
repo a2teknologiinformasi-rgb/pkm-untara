@@ -15,7 +15,7 @@ const { loadBackend } = require('./gas-mock');
 
 const FRONT = path.join(__dirname, '..', 'frontend');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
-  '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.json': 'application/json' };
+  '.png': 'image/png', '.jpg': 'image/jpeg', '.webmanifest': 'application/manifest+json', '.json': 'application/json' };
 
 function start(port = 8787, opts = {}) {
   const env = loadBackend();

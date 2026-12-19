@@ -1,11 +1,11 @@
 /**
- * PKM-UNTARA Management System — backend Apps Script, versi 1.3.2
+ * PKM-UNTARA Management System — backend Apps Script, versi 1.4.0
  * Copyright (c) 2026 Fatur Rizky Fahriansyah. All rights reserved.
  * Developed & Designed by Fatur Rizky Fahriansyah (System Designer, Developer & Project Creator).
  * No permission is granted to reproduce, redistribute, commercially exploit, or claim authorship of this project
  * without prior written permission from the copyright holder, except as otherwise permitted by applicable law.
  *
- * FILE HASIL BUILD dari backend/src (29 modul). Jangan diedit langsung;
+ * FILE HASIL BUILD dari backend/src (30 modul). Jangan diedit langsung;
  * ubah file di backend/src lalu jalankan: node scripts/build-gs.js
  */
 
@@ -25,7 +25,7 @@
 var APP = {
   NAME: 'PKM-UNTARA',
   LONG_NAME: 'PKM-UNTARA — Pengabdian Kepada Masyarakat, Universitas Tangerang Raya',
-  VERSION: '1.3.2',
+  VERSION: '1.4.0',
   DEVELOPER: 'Fatur Rizky Fahriansyah',
   COPYRIGHT: 'Copyright (c) 2026 Fatur Rizky Fahriansyah. All rights reserved.',
   TZ: 'Asia/Jakarta'
@@ -67,8 +67,14 @@ var LIMITS = {
   IDEMPOTENCY_CACHE_SEC: 600
 };
 
-/** Iterasi PBKDF2 bawaan. Bisa dinaikkan lewat Script Property PBKDF2_ITER setelah uji hashBench. */
-var DEFAULT_PBKDF2_ITER = 10000;
+/**
+ * Iterasi PBKDF2 bawaan. Apps Script lambat menghitung HMAC: uji di Google sungguhan (v1.3.2) menunjukkan
+ * 1.000 iterasi = 0,6 dtk dan 10.000 iterasi = 4,7 dtk per login. Sandi tetap dilindungi PEPPER rahasia di
+ * Script Properties, salt unik, dan penguncian akun setelah salah berulang. Bisa diubah lewat Script Property PBKDF2_ITER.
+ */
+var DEFAULT_PBKDF2_ITER = 1000;
+/** Jumlah iterasi akun lama yang tidak mencatat iterasinya (sebelum v1.4). */
+var LEGACY_PBKDF2_ITER = 10000;
 
 /** Jenis berkas yang boleh diunggah. */
 var ALLOWED_UPLOAD_MIME = [
@@ -520,6 +526,52 @@ function getSchema() {
 var Db = (function () {
   var _ss = null;
   var _tableCache = {}; // sheetName -> {headers, rows(objects), rowIndexById}
+  var _fresh = false;   // true di dalam lock: baca langsung dari Sheets (tidak memakai cache lintas-permintaan)
+  var _hdrCache = {};   // sheetName -> header (untuk append cepat)
+
+  // ---- Cache lintas-permintaan (L2) ------------------------------------------------------------
+  // Membaca satu sheet dari Sheets butuh 0,3–1 dtk. Tabel kecil/sedang disimpan di CacheService
+  // dengan nomor versi per tabel; setiap tulis menaikkan versi sehingga cache lama tidak pernah dipakai.
+  // Aksi tulis (di dalam lock) selalu membaca langsung dari Sheets agar tidak ada data basi.
+  var L2_TTL = 600;
+  var L2_CHUNK = 85000;
+  var L2_MAX_CHUNKS = 6;
+  var L2_SKIP = { AuditLogs: 1, Sessions: 1, GameAnswers: 1, GamePlayers: 1, _PocLog: 1 };
+
+  function l2() { try { return CacheService.getScriptCache(); } catch (e) { return null; } }
+  function l2Ver(c, name, create) {
+    var v = c.get('tv:' + name);
+    if (!v && create) { v = String(Date.now()) + Math.floor(Math.random() * 1000); c.put('tv:' + name, v, 21600); }
+    return v;
+  }
+  function l2Bump(name) {
+    var c = l2();
+    if (!c) return;
+    try { c.put('tv:' + name, String(Date.now()) + Math.floor(Math.random() * 1000), 21600); } catch (e) { /* abaikan */ }
+  }
+  function l2Read(c, name, ver) {
+    try {
+      var meta = c.get('tb:' + name + ':' + ver + ':n');
+      if (!meta) return null;
+      var n = parseInt(meta, 10), keys = [];
+      for (var i = 0; i < n; i++) keys.push('tb:' + name + ':' + ver + ':' + i);
+      var got = c.getAll(keys), raw = '';
+      for (var j = 0; j < n; j++) { var part = got[keys[j]]; if (part === undefined || part === null) return null; raw += part; }
+      return JSON.parse(raw);
+    } catch (e) { return null; }
+  }
+  function l2Write(c, name, ver, headers, rows) {
+    try {
+      var compact = { h: headers, r: rows.map(function (o) { var a = [o.__row]; for (var i = 0; i < headers.length; i++) a.push(o[headers[i]]); return a; }) };
+      var raw = JSON.stringify(compact);
+      var n = Math.ceil(raw.length / L2_CHUNK);
+      if (n > L2_MAX_CHUNKS) return; // terlalu besar: tetap baca dari Sheets
+      var put = {};
+      for (var i = 0; i < n; i++) put['tb:' + name + ':' + ver + ':' + i] = raw.substring(i * L2_CHUNK, (i + 1) * L2_CHUNK);
+      put['tb:' + name + ':' + ver + ':n'] = String(n);
+      c.putAll(put, L2_TTL);
+    } catch (e) { /* cache opsional */ }
+  }
 
   function ss() {
     if (_ss) return _ss;
@@ -577,6 +629,28 @@ var Db = (function () {
   /** Muat seluruh isi sheet sekali per eksekusi. */
   function load(name) {
     if (_tableCache[name]) return _tableCache[name];
+    var l2c = null, ver = null;
+    if (!L2_SKIP[name] && schemaOf(name)) {
+      l2c = l2();
+      if (l2c) {
+        ver = l2Ver(l2c, name, true);
+        if (!_fresh) {
+          var hit = l2Read(l2c, name, ver);
+          if (hit) {
+            var rowsHit = [], idxHit = {};
+            for (var q = 0; q < hit.r.length; q++) {
+              var o = {};
+              for (var k = 0; k < hit.h.length; k++) o[hit.h[k]] = hit.r[q][k + 1];
+              o.__row = hit.r[q][0];
+              rowsHit.push(o);
+              if (o.id) idxHit[o.id] = rowsHit.length - 1;
+            }
+            _tableCache[name] = { headers: hit.h, rows: rowsHit, rowIndexById: idxHit };
+            return _tableCache[name];
+          }
+        }
+      }
+    }
     var sh = sheet(name);
     var lastRow = sh.getLastRow();
     var lastCol = sh.getLastColumn();
@@ -597,6 +671,7 @@ var Db = (function () {
       }
     }
     _tableCache[name] = { headers: headers, rows: rows, rowIndexById: rowIndexById };
+    if (l2c && ver && !_fresh) l2Write(l2c, name, ver, headers, rows);
     return _tableCache[name];
   }
 
@@ -613,7 +688,16 @@ var Db = (function () {
 
   return {
     /** Lupakan cache (dipakai setelah setup atau di uji). */
-    reset: function () { _ss = null; _tableCache = {}; },
+    reset: function () { _ss = null; _tableCache = {}; _hdrCache = {}; _fresh = true; },
+
+    /** Awal setiap permintaan: kosongkan cache memori; baca boleh memakai cache lintas-permintaan. */
+    beginRequest: function () { _ss = null; _tableCache = {}; _hdrCache = {}; _fresh = false; },
+
+    /** Buang semua cache tabel (setelah setup/migrasi, atau bila Sheets diedit manual). */
+    invalidateAll: function () {
+      _tableCache = {}; _hdrCache = {};
+      Object.keys(getSchema()).forEach(function (n) { l2Bump(n); });
+    },
 
     spreadsheet: ss,
     sheet: sheet,
@@ -666,6 +750,7 @@ var Db = (function () {
       var start = sh.getLastRow() + 1;
       var matrix = prepared.map(function (o) { return toRow(name, t.headers, o); });
       sh.getRange(start, 1, matrix.length, t.headers.length).setValues(matrix);
+      l2Bump(name);
       prepared.forEach(function (o, i) {
         var stored = {};
         t.headers.forEach(function (h) { stored[h] = decode(matrix[i][t.headers.indexOf(h)], typeMap(name)[h] || 'string'); });
@@ -678,6 +763,39 @@ var Db = (function () {
 
     insert: function (name, obj, actorId) {
       return this.insertMany(name, [obj], actorId)[0];
+    },
+
+    /**
+     * Tambah satu baris TANPA memuat seluruh isi sheet (untuk log yang terus tumbuh: audit, sesi).
+     * Mengembalikan baris yang ditulis. Bila tabel sudah termuat di eksekusi ini, cache memori ikut diperbarui.
+     */
+    append: function (name, obj, actorId) {
+      var sh = sheet(name);
+      var headers = _hdrCache[name];
+      if (!headers) {
+        var lc = sh.getLastColumn();
+        headers = lc > 0 ? sh.getRange(1, 1, 1, lc).getValues()[0].map(String) : [];
+        _hdrCache[name] = headers;
+      }
+      var row = {};
+      Object.keys(obj).forEach(function (k) { row[k] = obj[k]; });
+      var has = function (c) { return headers.indexOf(c) !== -1; };
+      if (!row.id) row.id = Util.uuid();
+      if (has('created_at') && !row.created_at) row.created_at = Util.nowIso();
+      if (has('created_by') && !row.created_by) row.created_by = actorId || '';
+      if (has('kegiatan_id') && !row.kegiatan_id) row.kegiatan_id = Db.activeEventId();
+      var start = sh.getLastRow() + 1;
+      var types = typeMap(name);
+      var cells = headers.map(function (h) { return encode(row[h], types[h] || 'string'); });
+      sh.getRange(start, 1, 1, headers.length).setValues([cells]);
+      l2Bump(name);
+      var stored = { __row: start };
+      headers.forEach(function (h, i) { stored[h] = decode(cells[i], types[h] || 'string'); });
+      if (_tableCache[name]) {
+        _tableCache[name].rows.push(stored);
+        _tableCache[name].rowIndexById[stored.id] = _tableCache[name].rows.length - 1;
+      }
+      return clean(stored);
     },
 
     /** Ubah baris berdasarkan id. Menulis satu baris penuh (satu setValues). */
@@ -693,6 +811,7 @@ var Db = (function () {
       if (t.headers.indexOf('updated_by') !== -1 && actorId) merged.updated_by = actorId;
       var row = toRow(name, t.headers, merged);
       sheet(name).getRange(current.__row, 1, 1, t.headers.length).setValues([row]);
+      l2Bump(name);
       var stored = { __row: current.__row };
       t.headers.forEach(function (h, i) { stored[h] = decode(row[i], typeMap(name)[h] || 'string'); });
       t.rows[idx] = stored;
@@ -771,6 +890,7 @@ var Db = (function () {
         }
       });
       _tableCache = {};
+      Object.keys(schema).forEach(function (n) { l2Bump(n); });
       return report;
     }
   };
@@ -854,7 +974,7 @@ var Crypto = {
 
   verifyPassword: function (password, user) {
     if (!user || !user.password_hash || !user.salt) return false;
-    var h = Crypto.hashPassword(password, user.salt, user.iterations || DEFAULT_PBKDF2_ITER);
+    var h = Crypto.hashPassword(password, user.salt, user.iterations || LEGACY_PBKDF2_ITER);
     return Util.safeEqual(h.hash, user.password_hash);
   },
 
@@ -897,7 +1017,7 @@ var Audit = {
    */
   log: function (ctx, aksi, tabel, recordId, ringkasan) {
     try {
-      Db.insert('AuditLogs', {
+      Db.append('AuditLogs', {
         waktu: Util.nowIso(),
         user_id: ctx && ctx.user ? ctx.user.id : '',
         nama_user: ctx && ctx.member ? ctx.member.nama : '',
@@ -1192,7 +1312,7 @@ var Auth = {
   createSession: function (user, deviceLabel) {
     var token = Util.randomToken();
     var now = new Date();
-    Db.insert('Sessions', {
+    Db.append('Sessions', {
       user_id: user.id,
       token_hash: Util.sha256Hex(token),
       device_label: Util.cleanText(deviceLabel, 120),
@@ -1255,8 +1375,8 @@ var Auth = {
       throw new AppError('FORBIDDEN', 'Kata sandi awal sudah kedaluwarsa. Minta Admin membuat kata sandi awal baru.');
     }
     var patchOk = { failed_count: 0, locked_until: '', last_login_at: Util.nowIso() };
-    // Naikkan iterasi hash bila pengaturan sudah dinaikkan.
-    if (!user.must_change_pw && (user.iterations || 0) < Crypto.iterations()) {
+    // Samakan iterasi hash dengan pengaturan (naik atau turun). Turun = login berikutnya jauh lebih cepat.
+    if (!user.must_change_pw && (user.iterations || 0) !== Crypto.iterations()) {
       var h = Crypto.hashPassword(password);
       patchOk.password_hash = h.hash; patchOk.salt = h.salt; patchOk.iterations = h.iterations;
     }
@@ -2225,6 +2345,7 @@ var Router = {
    */
   handle: function (req) {
     var t0 = Date.now();
+    Db.beginRequest();
     var requestId = req && req.requestId ? String(req.requestId).substring(0, 64) : '';
     var meta = function () { return { ms: Date.now() - t0, requestId: requestId, version: APP.VERSION }; };
     try {
@@ -2441,6 +2562,7 @@ var Setup = {
     var pepperCreated = Setup.ensurePepper();
     Db.reset();
     var schemaReport = Db.initSchema();
+    Db.invalidateAll();
     return withLock(function () {
       var roles = Perm.seedRoles('setup');
       var settings = Settings.seed();
@@ -5022,16 +5144,17 @@ var Game = {
     var durasi = Math.max(5, Math.min(120, parseInt(d.durasi, 10) || 20));
     var maks = Math.max(1, Math.min(50, parseInt(d.maks, 10) || 10));
     var identitas = d.identitas === 'bebas' ? 'bebas' : 'nomor';
-    var rows = Crud.activeRows({ sheet: 'Questions' }).filter(function (q) { return q.bank === bank; });
-    if (!rows.length) throw new AppError('BAD_REQUEST', 'Bank soal "' + bank + '" belum berisi soal.');
+    var semua = bank === '*';
+    var rows = Crud.activeRows({ sheet: 'Questions' }).filter(function (q) { return semua || q.bank === bank; });
+    if (!rows.length) throw new AppError('BAD_REQUEST', semua ? 'Belum ada soal di bank soal mana pun.' : 'Bank soal "' + bank + '" belum berisi soal.');
     if (d.acak !== false) Game.shuffle(rows);
     var qs = rows.slice(0, maks).map(function (q) {
       return { id: q.id, pertanyaan: q.pertanyaan, opsi: q.opsi_json || [], kunci: Number(q.kunci), pembahasan: q.pembahasan || '' };
     });
     var pin = Game.newPin();
-    var judul = Util.cleanText(d.judul, 100) || ('Game ' + bank);
+    var judul = Util.cleanText(d.judul, 100) || ('Game ' + (semua ? 'semua bank soal' : bank));
     var row = Db.insert('GameSessions', {
-      pin: pin, judul: judul, bank: bank, mode: mode, identitas: identitas, status: 'lobby', jumlah_soal: qs.length,
+      pin: pin, judul: judul, bank: semua ? 'Semua bank' : bank, mode: mode, identitas: identitas, status: 'lobby', jumlah_soal: qs.length,
       durasi: durasi, host_member_id: ctx.user.member_id || '', mulai_at: '', selesai_at: '', jumlah_pemain: 0, juara_json: []
     }, ctx.user.id);
     var st = { id: row.id, pin: pin, judul: judul, mode: mode, identitas: identitas, status: 'lobby', idx: -1, total: qs.length,
@@ -5077,7 +5200,9 @@ var Game = {
     var st = Game.state(sid);
     if (st.status !== 'lobby') return Game.hostView(ctx, d);
     if (!Game.players(sid).length) throw new AppError('BAD_REQUEST', 'Belum ada pemain yang bergabung.');
-    Db.update('GameSessions', sid, { status: 'berjalan', mulai_at: Util.nowIso() }, ctx.user.id);
+    // Tanpa menulis ke Sheets (lambat, antre kunci). Waktu mulai dicatat di cache dan disimpan permanen saat game diakhiri.
+    st.mulaiIso = Util.nowIso();
+    Game.put(sid, 'st', st);
     if (st.mode === 'mandiri') {
       st.status = 'berjalan';
       st.startedAt = Date.now();
@@ -5094,7 +5219,7 @@ var Game = {
     if (st.mode !== 'live') throw new AppError('BAD_REQUEST', 'Mode mandiri tidak memakai tombol soal berikutnya.');
     if (st.status === 'soal') throw new AppError('CONFLICT', 'Tampilkan jawaban soal ini terlebih dahulu.');
     if (st.status === 'selesai') return Game.hostView(ctx, d);
-    if (st.idx + 1 >= st.total) return Game.finish(ctx, d);
+    if (st.idx + 1 >= st.total) return withLock(function () { return Game.finish(ctx, d); }); // menyimpan permanen: perlu kunci
     st.idx += 1;
     st.status = 'soal';
     st.startedAt = Date.now();
@@ -5149,7 +5274,7 @@ var Game = {
     Game.canHost(ctx);
     var sid = String(d.sid || '');
     var pl = Game.players(sid).filter(function (p) {
-      if (p.id === d.playerId) { Game.cache().remove(Game.key(sid, 'pn:' + p.kunci)); return false; }
+      if (p.id === d.playerId) { Game.cache().remove(Game.key(sid, 'pn:' + p.kunci)); Game.cache().remove(Game.key(sid, 'pp:' + p.id)); return false; }
       return true;
     });
     Game.put(sid, 'pl', pl);
@@ -5198,7 +5323,7 @@ var Game = {
     if (pRows.length) Db.insertMany('GamePlayers', pRows, ctx.user.id);
     if (aRows.length) Db.insertMany('GameAnswers', aRows, ctx.user.id);
     Db.update('GameSessions', sid, {
-      status: 'selesai', selesai_at: Util.nowIso(), jumlah_pemain: pl.length,
+      status: 'selesai', mulai_at: st.mulaiIso || '', selesai_at: Util.nowIso(), jumlah_pemain: pl.length,
       juara_json: board.slice(0, 3).map(function (r) { return { nama: r.nama, kelas: r.kelas, skor: r.skor }; })
     }, ctx.user.id);
     st.status = 'selesai';
@@ -5273,25 +5398,47 @@ var Game = {
       }
       if (ex) throw new AppError('CONFLICT', 'Nomor ini sudah dipakai bermain di perangkat lain. Minta bantuan pembawa acara bila keliru.');
     }
-    if (st.identitas === 'bebas' && pl.some(function (p) { return p.nama.toLowerCase() === who.nama.toLowerCase(); })) {
-      who.nama = who.nama + ' ' + (pl.length + 1);
-    }
-    if (pl.length >= GAME_MAX_PLAYERS) throw new AppError('CONFLICT', 'Pemain sudah penuh (' + GAME_MAX_PLAYERS + ').');
-    var p = { id: Util.uuid().substring(0, 12), token: Util.randomToken(), device: device, urut: st.nextUrut || pl.length + 1,
-      nama: who.nama, kelas: who.kelas, nomor: who.nomor, participant_id: who.participant_id, kunci: who.kunci };
-    pl.push(p);
-    Game.put(sid, 'pl', pl);
-    Game.cache().put(Game.key(sid, 'pn:' + who.kunci), p.id, GAME_TTL);
-    if (st.mode === 'mandiri') Game.put(sid, 'ps:' + p.id, { i: 0, s: 0, b: 0, k: 0, servedAt: 0, ans: [] });
-    st.nextUrut = p.urut + 1;
-    Game.bump(sid, st);
+    // Bagian kritis singkat: hanya baca-ubah-tulis daftar pemain di cache (puluhan milidetik).
+    // Pencarian peserta di atas sudah selesai SEBELUM kunci diambil, jadi 50 pemain yang masuk bersamaan tidak saling menunggu lama.
+    var p = Game.withPlayersLock(function () {
+      var cur = Game.players(sid);
+      var again = Game.cache().get(Game.key(sid, 'pn:' + who.kunci));
+      if (again) {
+        var ex2 = cur.filter(function (x) { return x.id === again; })[0];
+        if (ex2 && (ex2.device === device || (d.token && d.token === ex2.token))) return ex2;
+        if (ex2) throw new AppError('CONFLICT', 'Nomor ini sudah dipakai bermain di perangkat lain. Minta bantuan pembawa acara bila keliru.');
+      }
+      if (st.identitas === 'bebas' && cur.some(function (x) { return x.nama.toLowerCase() === who.nama.toLowerCase(); })) {
+        who.nama = who.nama + ' ' + (cur.length + 1);
+      }
+      if (cur.length >= GAME_MAX_PLAYERS) throw new AppError('CONFLICT', 'Pemain sudah penuh (' + GAME_MAX_PLAYERS + ').');
+      var urut = 1;
+      cur.forEach(function (x) { if ((x.urut || 0) >= urut) urut = x.urut + 1; });
+      var np = { id: Util.uuid().substring(0, 12), token: Util.randomToken(), device: device, urut: urut,
+        nama: who.nama, kelas: who.kelas, nomor: who.nomor, participant_id: who.participant_id, kunci: who.kunci };
+      cur.push(np);
+      Game.put(sid, 'pl', cur);
+      Game.cache().put(Game.key(sid, 'pn:' + who.kunci), np.id, GAME_TTL);
+      Game.cache().put(Game.key(sid, 'pp:' + np.id), JSON.stringify(np), GAME_TTL);
+      if (st.mode === 'mandiri') Game.put(sid, 'ps:' + np.id, { i: 0, s: 0, b: 0, k: 0, servedAt: 0, ans: [] });
+      return np;
+    });
     return { sid: sid, playerId: p.id, token: p.token, nama: p.nama, mode: st.mode, judul: st.judul };
+  },
+
+  /** Kunci singkat untuk mengubah daftar pemain (bukan kunci panjang milik penulisan Sheets). */
+  withPlayersLock: function (fn) {
+    var lock = LockService.getScriptLock();
+    if (!lock.tryLock(10000)) throw new AppError('RATE_LIMITED', 'Banyak pemain masuk bersamaan. Coba lagi sebentar.');
+    try { return fn(); } finally { lock.releaseLock(); }
   },
 
   auth: function (d) {
     var sid = String(d.sid || '');
     var st = Game.state(sid);
-    var p = Game.players(sid).filter(function (x) { return x.id === d.playerId; })[0];
+    var pid = String(d.playerId || '');
+    var raw = pid ? Game.cache().get(Game.key(sid, 'pp:' + pid)) : null;
+    var p = raw ? JSON.parse(raw) : Game.players(sid).filter(function (x) { return x.id === d.playerId; })[0];
     if (!p || !d.token || !Util.safeEqual(String(d.token), p.token)) throw new AppError('UNAUTHENTICATED', 'Sesi game tidak dikenal. Gabung lagi dengan PIN.');
     return { sid: sid, st: st, p: p };
   },
@@ -5354,15 +5501,23 @@ var Game = {
       if (parseInt(d.idx, 10) !== ps.i) throw new AppError('CONFLICT', 'Soal sudah dijawab.');
       var qs = Game.get(sid, 'qs');
       var q = qs[ps.i];
-      var ms = ps.servedAt ? now - ps.servedAt : st.durasi * 1000;
+      // Waktu jawab: ukuran dari HP (cms) dibatasi waktu nyata sejak server mengirim hasil soal sebelumnya,
+      // sehingga tidak bisa lebih lama dari kenyataan dan tidak mungkin di bawah 0,4 dtk.
+      var base = ps.servedAt || ps.pendingFrom || 0;
+      var elapsed = base ? now - base : st.durasi * 1000;
+      var cms = Number(d.cms);
+      var ms = isFinite(cms) && d.cms !== undefined && d.cms !== null && d.cms !== '' ? Math.max(400, Math.min(cms, elapsed)) : elapsed;
       var telat = ms > st.durasi * 1000 + 1500;
       var ok = !telat && pilihan === q.kunci;
       ps.k = ok ? ps.k + 1 : 0;
       var poin = Game.points(ok, ms, st.durasi * 1000, ps.k);
       ps.ans.push({ i: ps.i, q: q.id, p: telat ? 0 : pilihan, b: ok, poin: poin, ms: Math.min(ms, st.durasi * 1000) });
-      ps.s += poin; ps.b += ok ? 1 : 0; ps.i += 1; ps.servedAt = 0;
+      ps.s += poin; ps.b += ok ? 1 : 0; ps.i += 1; ps.servedAt = 0; ps.pendingFrom = now;
       Game.put(sid, 'ps:' + p.id, ps);
-      return { benar: ok, telat: telat, kunci: q.kunci, pembahasan: q.pembahasan, poin: poin, skor: ps.s, beruntun: ps.k, sisa: st.total - ps.i };
+      var nq = ps.i < st.total ? qs[ps.i] : null;
+      // Soal berikutnya ikut dikirim agar HP tidak perlu meminta lagi (satu perjalanan ke server lebih singkat).
+      return { benar: ok, telat: telat, kunci: q.kunci, pembahasan: q.pembahasan, poin: poin, skor: ps.s, beruntun: ps.k, sisa: st.total - ps.i,
+        berikut: nq ? { idx: ps.i, pertanyaan: nq.pertanyaan, opsi: nq.opsi } : null };
     }
     if (st.status !== 'soal' || parseInt(d.idx, 10) !== st.idx) throw new AppError('CONFLICT', 'Waktu menjawab soal ini sudah habis.');
     if (now > st.endsAt + 1500) throw new AppError('CONFLICT', 'Waktu habis.');
@@ -5379,18 +5534,253 @@ var Game = {
   var A = {
     'game.create':  { write: true, fn: function (c, d) { return Game.create(c, d); } },
     'game.host':    { fn: function (c, d) { return Game.hostView(c, d); } },
-    'game.start':   { write: true, fn: function (c, d) { return Game.start(c, d); } },
-    'game.next':    { write: true, fn: function (c, d) { return Game.next(c, d); } },
-    'game.reveal':  { write: true, fn: function (c, d) { return Game.reveal(c, d); } },
+    'game.start':   { fn: function (c, d) { return Game.start(c, d); } },
+    'game.next':    { fn: function (c, d) { return Game.next(c, d); } },
+    'game.reveal':  { fn: function (c, d) { return Game.reveal(c, d); } },
     'game.kick':    { write: true, fn: function (c, d) { return Game.kick(c, d); } },
     'game.finish':  { write: true, fn: function (c, d) { return Game.finish(c, d); } },
     'game.list':    { fn: function (c) { return Game.list(c); } },
     'game.results': { fn: function (c, d) { return Game.results(c, d); } },
     'game.wheelNames': { fn: function (c) { return Game.wheelNames(c); } },
     // publik (tanpa login)
-    'game.join':    { auth: false, write: true, rate: true, rateGlobal: 900, fn: function (c, d) { return Game.join(d); } },
+    'game.join':    { auth: false, rate: true, rateGlobal: 900, fn: function (c, d) { return Game.join(d); } },
     'game.state':   { auth: false, rate: true, rateMax: GAME_STATE_RATE, fn: function (c, d) { return Game.playerState(d); } },
     'game.answer':  { auth: false, rate: true, rateMax: GAME_STATE_RATE, fn: function (c, d) { return Game.answer(d); } }
+  };
+  Object.keys(A).forEach(function (k) { ACTIONS[k] = A[k]; });
+})();
+
+// ===================================================================== 29_Template.js
+/**
+ * 29_Template.js — v1.4: data lampiran formal (struktur) dan isian awal (tugas, agenda) yang dibuat sekali klik.
+ *
+ * Prinsip:
+ *  - Isian awal hanya memuat pekerjaan umum persiapan kegiatan dan angka yang sudah ada di RAB/proposal.
+ *    TIDAK ada nama orang: kolom PIC dikosongkan agar Ketua/Koordinator yang menetapkan.
+ *  - Aman dijalankan berulang: judul yang sudah ada dilewati (tidak ada data ganda).
+ *  - Jadwal hanya usulan dan bisa diubah; tenggat dihitung dari tanggal kegiatan dan tidak pernah lebih awal dari hari ini.
+ */
+
+var TEMPLATE_TASKS = [
+  // [pola nama divisi, judul, deskripsi, H-minus, prioritas]
+  ['ketua', 'Menetapkan PIC setiap tugas dan memastikan semua divisi punya penanggung jawab', 'Buka menu Tugas, buka tiap tugas, pilih PIC. Tugas tanpa PIC tidak akan diingatkan ke siapa pun.', 17, 'Tinggi'],
+  ['ketua', 'Menyetujui pengeluaran yang diajukan (menu Keuangan > Pengeluaran)', 'Pengeluaran baru berkurang dari saldo resmi setelah disetujui Ketua dan dibayar Bendahara.', 7, 'Tinggi'],
+  ['ketua', 'Memimpin rapat koordinasi final dan memutuskan kesiapan kegiatan (layak jalan)', 'Gunakan kartu kesiapan di Beranda sebagai bahan rapat.', 3, 'Tinggi'],
+  ['sekretariat', 'Menyusun undangan dan notulen rapat panitia', 'Notulen ditulis di menu Agenda. Baris berawalan "TL:" bisa dijadikan tugas tindak lanjut.', 14, 'Sedang'],
+  ['sekretariat', 'Melengkapi data seluruh panitia (nama, NIM, jabatan, divisi) di menu Pengguna', 'Data ini dipakai pada lampiran struktur, sertifikat panitia, dan laporan akhir.', 10, 'Tinggi'],
+  ['sekretariat', 'Menyiapkan daftar hadir panitia untuk hari pelaksanaan', 'Absensi panitia bisa dicatat di menu Agenda pada agenda Pelaksanaan.', 2, 'Sedang'],
+  ['sekretariat', 'Menyusun draf laporan akhir kegiatan', 'Gunakan menu Laporan & arsip. Angka diambil otomatis dari sistem.', -5, 'Sedang'],
+  ['bendahara', 'Menagih dan mencatat iuran panitia (29 orang x Rp50.000)', 'Catat setiap pembayaran di menu Keuangan > Iuran. Target swadaya Rp1.450.000 sesuai proposal.', 14, 'Tinggi'],
+  ['bendahara', 'Mencatat setiap belanja sesuai RAB beserta bukti (nota/foto)', 'Ajukan pengeluaran di menu Keuangan, lampirkan bukti, lalu tunggu persetujuan Ketua.', 5, 'Tinggi'],
+  ['bendahara', 'Menyusun laporan keuangan akhir dan mencocokkan saldo', 'Pakai menu Keuangan > Rekonsiliasi lalu cetak lampiran keuangan.', -5, 'Sedang'],
+  ['acara', 'Mematangkan rundown dan naskah MC', 'Isi naskah/catatan MC di menu Rundown. Urutan dan durasi dicek otomatis.', 7, 'Tinggi'],
+  ['acara', 'Menyiapkan meja registrasi dan uji coba registrasi peserta', 'Pastikan petugas registrasi bisa membuka menu Registrasi dan nomor peserta tercetak/terlihat.', 2, 'Tinggi'],
+  ['acara', 'Gladi bersih seluruh rangkaian acara (termasuk game dan proyektor)', 'Jalankan Mode proyektor, uji PIN game dari beberapa HP.', 2, 'Tinggi'],
+  ['materi', 'Memfinalkan tiga materi dan slide presentasi', 'Tinjau tiap materi di menu Materi & kuis, lalu ubah statusnya ke Publik bila sudah siap.', 10, 'Tinggi'],
+  ['materi', 'Meninjau bank soal (pre-test, post-test, game) dan kunci jawabannya', 'Pastikan setiap soal punya kunci dan pembahasan yang benar.', 8, 'Tinggi'],
+  ['materi', 'Latihan penyampaian materi oleh tiga pemateri', 'Latihan bersama dengan layar proyektor agar durasi sesuai rundown.', 5, 'Sedang'],
+  ['materi', 'Uji coba game dari minimal 10 HP sebelum hari pelaksanaan', 'Hapus game uji coba setelah selesai agar tidak tercampur dengan data kegiatan.', 3, 'Tinggi'],
+  ['perizinan', 'Mengirim surat izin/permohonan pelaksanaan ke pihak sekolah mitra', 'Catat nomor surat dan status di menu Surat & perizinan.', 17, 'Tinggi'],
+  ['perizinan', 'Mengonfirmasi jumlah siswa, ruang, dan jadwal dengan sekolah', 'Hasil konfirmasi dicatat di menu Kontak mitra.', 10, 'Tinggi'],
+  ['perizinan', 'Mengonfirmasi kehadiran dosen pengampu dan tamu undangan', 'Jumlah tamu menentukan jumlah snack panitia/guru/tamu.', 7, 'Sedang'],
+  ['operasional', 'Membeli perlengkapan sesuai RAB (pulpen, lakban) dan mencatatnya di menu Perlengkapan', 'Ubah status perlengkapan menjadi "Sudah dicek" setelah barang diterima.', 7, 'Sedang'],
+  ['operasional', 'Memesan spanduk kegiatan', 'Cek teks spanduk (judul kegiatan) sebelum cetak.', 10, 'Tinggi'],
+  ['operasional', 'Menyiapkan hadiah pemenang game (10 hadiah)', 'Sesuai RAB: 10 hadiah.', 5, 'Sedang'],
+  ['operasional', 'Menyiapkan plakat/kenang-kenangan untuk sekolah', 'Bentuk ditentukan Ketua; anggaran sesuai RAB.', 7, 'Sedang'],
+  ['operasional', 'Menata aula dan mengecek proyektor, layar, suara, dan stop kontak', 'Dilakukan satu hari sebelum acara atau pagi hari pelaksanaan.', 1, 'Tinggi'],
+  ['dokumentasi', 'Menyiapkan poster/pengumuman kegiatan', 'Gunakan judul resmi kegiatan. Bahan publikasi diunggah di menu Dokumentasi.', 12, 'Sedang'],
+  ['dokumentasi', 'Mendokumentasikan kegiatan (foto dan video) pada hari pelaksanaan', 'Pembagian posisi fotografer/videografer ditetapkan koordinator divisi.', 0, 'Tinggi'],
+  ['dokumentasi', 'Mengunggah dan memilah dokumentasi ke menu Dokumentasi', 'Dokumentasi yang dipublikasikan perlu persetujuan Ketua atau Editor Publikasi.', -2, 'Sedang'],
+  ['konsumsi', 'Memesan snack: 100 untuk peserta dan 50 untuk panitia, guru, dan tamu', 'Sesuai RAB masing-masing Rp5.000. Catat penyedia di menu Konsumsi.', 7, 'Tinggi'],
+  ['konsumsi', 'Menyiapkan alur pembagian snack di hari pelaksanaan', 'Pembagian dicatat lewat menu Konsumsi agar tidak ganda.', 1, 'Sedang']
+];
+
+/** [jenis, judul, deskripsi, H-minus, jam mulai, jam selesai, lokasi] — usulan jadwal, bisa diubah panitia. */
+var TEMPLATE_AGENDA = [
+  ['Rapat', 'Rapat koordinasi persiapan panitia', 'Pembagian PIC tugas, cek RAB, dan jadwal. Notulen ditulis di sini.', 14, '19:30', '21:00', ''],
+  ['Milestone', 'Batas pengumpulan iuran panitia', 'Target 29 orang x Rp50.000.', 10, '12:00', '12:30', ''],
+  ['Persiapan', 'Batas pemesanan spanduk, snack, dan hadiah', 'Pastikan semua pesanan sudah dikonfirmasi vendor.', 7, '12:00', '12:30', ''],
+  ['Rapat', 'Rapat koordinasi final dan keputusan layak jalan', 'Tinjau kartu kesiapan di Beranda.', 3, '19:30', '21:00', ''],
+  ['Persiapan', 'Gladi bersih (rundown, materi, game, proyektor)', 'Uji PIN game dari beberapa HP dan Mode proyektor.', 2, '15:00', '17:00', ''],
+  ['Persiapan', 'Penataan aula dan pengecekan perlengkapan', 'Cek proyektor, suara, kursi, meja registrasi.', 1, '14:00', '17:00', 'Aula SMKS Gyokai Kompeten Indonesia'],
+  ['Pelaksanaan', 'Hari pelaksanaan kegiatan', 'Ikuti menu Rundown. Registrasi, materi, game, dan evaluasi berjalan di hari ini.', 0, '07:00', '15:20', 'Aula SMKS Gyokai Kompeten Indonesia'],
+  ['Evaluasi', 'Rapat evaluasi internal panitia', 'Isi Evaluasi Internal Panitia sebelum rapat.', -3, '19:30', '21:00', ''],
+  ['Milestone', 'Penyerahan laporan akhir dan dokumentasi', 'Cetak lampiran dari menu Laporan & arsip.', -7, '12:00', '12:30', '']
+];
+
+var Template = {
+  addDays: function (ymd, n) {
+    var d = new Date(ymd + 'T00:00:00Z');
+    d.setUTCDate(d.getUTCDate() + n);
+    return d.toISOString().substring(0, 10);
+  },
+
+  todayWib: function () {
+    return new Date(Date.now() + 7 * 3600000).toISOString().substring(0, 10);
+  },
+
+  eventDate: function () {
+    var ymd = String(Settings.map().tanggal_kegiatan || '');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(ymd)) throw new AppError('BAD_REQUEST', 'Isi dulu tanggal kegiatan di Pengaturan, karena tenggat dihitung dari tanggal itu.');
+    return ymd;
+  },
+
+  divisionFor: function (divisions, key) {
+    var rx = { ketua: /ketua/i, sekretariat: /sekretar/i, bendahara: /bendahara|keuangan/i, acara: /acara/i, materi: /materi|edukasi/i,
+      perizinan: /izin|humas/i, operasional: /operasional|perlengkapan/i, dokumentasi: /dokumentasi|publikasi/i, konsumsi: /konsumsi|logistik/i }[key];
+    var m = divisions.filter(function (d) { return rx && rx.test(d.nama); })[0];
+    return m ? m.id : '';
+  },
+
+  /** Tugas dan agenda yang sudah/belum terisi, untuk tombol "Isi otomatis" di layar. */
+  status: function () {
+    var taskTitles = {};
+    Db.all('Tasks').forEach(function (t) { taskTitles[t.judul] = true; });
+    var agTitles = {};
+    Db.all('Agenda').forEach(function (a) { agTitles[a.judul] = true; });
+    var belumT = TEMPLATE_TASKS.filter(function (t) { return !taskTitles[t[1]]; }).length;
+    var belumA = TEMPLATE_AGENDA.filter(function (a) { return !agTitles[a[1]]; }).length;
+    var inv = Db.all('Inventory').filter(function (i) { return !taskTitles['Siapkan: ' + i.nama]; }).length;
+    var kons = Db.all('ConsumptionItems').filter(function (i) { return !taskTitles['Siapkan konsumsi: ' + i.nama]; }).length;
+    return { tugasBelum: belumT, tugasTotal: TEMPLATE_TASKS.length, agendaBelum: belumA, agendaTotal: TEMPLATE_AGENDA.length,
+      perlengkapanBelum: inv + kons };
+  },
+
+  seed: function (ctx, d) {
+    var kind = String(d.kind || '');
+    var out = { tugas: 0, agenda: 0, perlengkapan: 0 };
+    var today = Template.todayWib();
+    var tanggal = Template.eventDate();
+    var divisions = Db.all('Divisions');
+    var existingTasks = {};
+    Db.all('Tasks').forEach(function (t) { existingTasks[t.judul] = true; });
+
+    if (kind === 'tugas' || kind === 'semua') {
+      Perm.require(ctx, 'tugas', ['K']);
+      var rows = TEMPLATE_TASKS.filter(function (t) { return !existingTasks[t[1]]; }).map(function (t) {
+        var due = Template.addDays(tanggal, -t[3]);
+        if (due < today) due = today;
+        return { division_id: Template.divisionFor(divisions, t[0]), judul: t[1], deskripsi: t[2], pic_member_id: '', anggota_ids: [],
+          prioritas: t[4], mulai: '', tenggat: due, status: 'Belum dimulai', source_agenda_id: '', h_minus: Math.max(0, t[3]) };
+      });
+      Db.insertMany('Tasks', rows, ctx.user.id);
+      rows.forEach(function (r) { existingTasks[r.judul] = true; });
+      out.tugas = rows.length;
+    }
+
+    if (kind === 'perlengkapan' || kind === 'semua') {
+      Perm.require(ctx, 'tugas', ['K']);
+      var opDiv = Template.divisionFor(divisions, 'operasional');
+      var konDiv = Template.divisionFor(divisions, 'konsumsi');
+      var rowsP = [];
+      Db.all('Inventory').forEach(function (i) {
+        var judul = 'Siapkan: ' + i.nama;
+        if (existingTasks[judul]) return;
+        var due = Template.addDays(tanggal, -3);
+        rowsP.push({ division_id: opDiv, judul: judul, deskripsi: 'Jumlah ' + (i.jumlah || 1) + '. Sumber: ' + (i.sumber || '-') + '. Setelah barang siap, ubah status di menu Perlengkapan menjadi "Sudah dicek".',
+          pic_member_id: i.pic_member_id || '', anggota_ids: [], prioritas: 'Sedang', mulai: '', tenggat: due < today ? today : due, status: 'Belum dimulai', source_agenda_id: '', h_minus: 3 });
+      });
+      Db.all('ConsumptionItems').forEach(function (i) {
+        var judul = 'Siapkan konsumsi: ' + i.nama;
+        if (existingTasks[judul]) return;
+        var due = Template.addDays(tanggal, -3);
+        rowsP.push({ division_id: konDiv, judul: judul, deskripsi: 'Jumlah ' + (i.stok || '') + '. Catat penyedia dan pembagian di menu Konsumsi.',
+          pic_member_id: '', anggota_ids: [], prioritas: 'Sedang', mulai: '', tenggat: due < today ? today : due, status: 'Belum dimulai', source_agenda_id: '', h_minus: 3 });
+      });
+      Db.insertMany('Tasks', rowsP, ctx.user.id);
+      out.perlengkapan = rowsP.length;
+    }
+
+    if (kind === 'agenda' || kind === 'semua') {
+      Perm.require(ctx, 'agenda', ['K']);
+      var have = {};
+      Db.all('Agenda').forEach(function (a) { have[a.judul] = true; });
+      var rowsA = TEMPLATE_AGENDA.filter(function (a) { return !have[a[1]]; }).map(function (a) {
+        var day = Template.addDays(tanggal, -a[3]);
+        if (day < today) day = today;
+        return { jenis: a[0], judul: a[1], deskripsi: a[2] + ' (Usulan jadwal dari sistem: ubah sesuai kesepakatan panitia.)',
+          mulai: new Date(day + 'T' + a[4] + ':00+07:00').toISOString(), selesai: new Date(day + 'T' + a[5] + ':00+07:00').toISOString(),
+          lokasi: a[6], notulen: '', notulis_member_id: '', publik: false };
+      });
+      Db.insertMany('Agenda', rowsA, ctx.user.id);
+      out.agenda = rowsA.length;
+    }
+
+    if (!out.tugas && !out.agenda && !out.perlengkapan && ['tugas', 'agenda', 'perlengkapan', 'semua'].indexOf(kind) === -1) {
+      throw new AppError('BAD_REQUEST', 'Jenis isian tidak dikenal.');
+    }
+    Audit.log(ctx, 'template_isian', '', '', 'Isian otomatis (' + kind + '): ' + out.tugas + ' tugas, ' + out.perlengkapan + ' tugas perlengkapan/konsumsi, ' + out.agenda + ' agenda');
+    return out;
+  },
+
+  /**
+   * Kewajiban iuran untuk semua panitia aktif yang belum punya, dalam SATU penulisan (dulu satu permintaan per anggota:
+   * 29 anggota = lebih dari satu menit). Anggota yang sudah punya dilewati.
+   */
+  bulkDues: function (ctx, d) {
+    Perm.require(ctx, 'keuangan', ['K']);
+    var nominal = Math.round(Number(d.nominal));
+    if (!isFinite(nominal) || nominal < 0) throw new AppError('BAD_REQUEST', 'Nominal iuran harus berupa angka 0 atau lebih.');
+    var jt = String(d.jatuh_tempo || '');
+    if (jt && !/^\d{4}-\d{2}-\d{2}$/.test(jt)) throw new AppError('BAD_REQUEST', 'Jatuh tempo harus berformat tanggal YYYY-MM-DD.');
+    var have = {};
+    Db.all('Dues').forEach(function (x) { have[x.member_id] = true; });
+    var active = {};
+    Db.all('Users').forEach(function (u) { if (u.status === 'aktif') active[u.member_id] = true; });
+    var rows = Db.all('Members').filter(function (m) { return active[m.id] && !have[m.id]; })
+      .map(function (m) { return { member_id: m.id, nominal_kewajiban: nominal, jatuh_tempo: jt, catatan: '' }; });
+    Db.insertMany('Dues', rows, ctx.user.id);
+    Audit.log(ctx, 'iuran_massal', 'Dues', '', rows.length + ' anggota, Rp' + nominal);
+    return { dibuat: rows.length };
+  },
+
+  /** Identitas kegiatan dan penanda tangan untuk kop dan tanda tangan lampiran cetak (semua pengguna yang login). */
+  info: function () {
+    var set = Settings.map();
+    var ttd = [[set.penanda_tangan_1_nama, set.penanda_tangan_1_jabatan], [set.penanda_tangan_2_nama, set.penanda_tangan_2_jabatan]]
+      .filter(function (x) { return x[0]; }).map(function (x) { return { nama: x[0], jabatan: x[1] || '' }; });
+    return {
+      kegiatan: { judul: set.judul_kegiatan || '', tema: set.tema_kegiatan || '', tanggal: set.tanggal_kegiatan || '', mitra: set.mitra || '', lokasi_mitra: set.lokasi_mitra || '',
+        perguruan_tinggi: set.perguruan_tinggi || '', program_studi: set.program_studi || '', kelas: set.kelas || '', mata_kuliah: set.mata_kuliah || '',
+        dosen_pengampu: set.dosen_pengampu || '', penyelenggara: set.penyelenggara || '' },
+      ttd: ttd
+    };
+  },
+
+  /**
+   * Data lampiran formal susunan panitia: nama, NIM, jabatan, divisi. Hanya panitia aktif dan hanya dari data akun
+   * yang sudah diisi di menu Pengguna (tidak ada nama atau NIM karangan).
+   */
+  struktur: function () {
+    var divs = Db.all('Divisions').sort(function (a, b) { return (a.urutan || 0) - (b.urutan || 0); });
+    var divName = {};
+    divs.forEach(function (d) { divName[d.id] = d.nama; });
+    var active = {};
+    Db.all('Users').forEach(function (u) { if (u.status === 'aktif') active[u.member_id] = true; });
+    var rank = { 'ketua': 1, 'wakil ketua': 2, 'sekretaris': 3, 'bendahara': 4, 'koordinator divisi': 5, 'koordinator': 5 };
+    var anggota = Db.all('Members').filter(function (m) { return active[m.id]; }).map(function (m) {
+      var j = String(m.jabatan || '').trim();
+      return { id: m.id, nama: m.nama, nim: m.nim || '', jabatan: j || 'Anggota', division_id: m.division_id || '', divisi: divName[m.division_id] || '',
+        urut: rank[j.toLowerCase()] || 9 };
+    });
+    var set = Settings.map();
+    return {
+      kegiatan: { judul: set.judul_kegiatan || '', tema: set.tema_kegiatan || '', tanggal: set.tanggal_kegiatan || '', mitra: set.mitra || '', lokasi_mitra: set.lokasi_mitra || '',
+        perguruan_tinggi: set.perguruan_tinggi || '', program_studi: set.program_studi || '', kelas: set.kelas || '', mata_kuliah: set.mata_kuliah || '',
+        dosen_pengampu: set.dosen_pengampu || '', penyelenggara: set.penyelenggara || '' },
+      divisi: divs.map(function (d) { return { id: d.id, nama: d.nama, koordinator_member_id: d.coordinator_member_id || '' }; }),
+      anggota: anggota
+    };
+  }
+};
+
+(function registerTemplateActions() {
+  var A = {
+    'template.status':  { perm: ['tugas', ['K', 'D', 'L', 'S', 'A']], fn: function () { return Template.status(); } },
+    'template.seed':    { write: true, fn: function (c, d) { return Template.seed(c, d); } },
+    'finance.bulkDues': { write: true, fn: function (c, d) { return Template.bulkDues(c, d); } },
+    'lampiran.info':    { fn: function () { return Template.info(); } },
+    'struktur.formal':  { perm: ['struktur', ['K', 'D', 'L', 'S', 'A']], fn: function () { return Template.struktur(); } }
   };
   Object.keys(A).forEach(function (k) { ACTIONS[k] = A[k]; });
 })();
