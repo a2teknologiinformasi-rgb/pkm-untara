@@ -62,11 +62,26 @@ export async function kopLampiran({ judul, sub = '' }) {
   </header>`;
 }
 
-/** Blok tanda tangan dari Pengaturan (bila diisi). Tidak membuat nama sendiri. */
-export async function blokTtd() {
-  const t = (await info()).ttd || [];
-  if (!t.length) return '';
-  return `<div class="lamp-ttd">${t.map((x) => `<div class="lamp-ttd-box"><div>${esc(x.jabatan || '')}</div><div class="lamp-ttd-space"></div><div class="lamp-ttd-name">${esc(x.nama)}</div></div>`).join('')}</div>`;
+/**
+ * Blok tanda tangan khusus tim pelaksana (bukan Kaprodi/dosen). Tanpa spec = tanpa tanda tangan (dokumen internal/daftar).
+ * spec: { divisi: 'Acara' (kata kunci nama divisi), peran: 'sekretaris'|'bendahara' (alternatif divisi), judul?: 'Dibuat oleh' }
+ * Kiri: Ketua Pelaksana (Mengetahui). Kanan: koordinator divisi / sekretaris / bendahara yang bersangkutan.
+ * Nama yang belum diisi di sistem dibiarkan titik-titik, tidak dikarang.
+ */
+export async function blokTtd(spec) {
+  if (!spec) return '';
+  const tim = (await info()).tim || {};
+  const dots = '……………………………';
+  const box = (atas, jabatan, nama) => `<div class="lamp-ttd-box"><div>${atas ? esc(atas) + '<br>' : ''}${esc(jabatan)}</div><div class="lamp-ttd-space"></div><div class="lamp-ttd-name">${nama ? esc(nama) : dots}</div></div>`;
+  let kanan = '';
+  if (spec.peran === 'sekretaris') kanan = box(spec.judul || 'Dibuat oleh,', 'Sekretaris', tim.sekretaris);
+  else if (spec.peran === 'bendahara') kanan = box(spec.judul || 'Dibuat oleh,', 'Bendahara', tim.bendahara);
+  else if (spec.divisi) {
+    const key = String(spec.divisi).toLowerCase();
+    const d = (tim.divisi || []).find((x) => String(x.nama).toLowerCase().includes(key));
+    kanan = box(spec.judul || 'Dibuat oleh,', 'Koordinator Divisi ' + (d ? d.nama : spec.divisi), d && d.koordinator);
+  }
+  return `<div class="lamp-ttd">${box('Mengetahui,', 'Ketua Pelaksana', tim.ketua)}${kanan}</div>`;
 }
 
 /**
@@ -74,26 +89,29 @@ export async function blokTtd() {
  * opts: { title, build: async (option) => htmlIsi, options: [{key,label,choices:[[nilai,label]]}] }
  * Pilihan (options) menggambar ulang isi tanpa memanggil server.
  */
-export async function openLampiran({ title, build, options = [] }) {
+export async function openLampiran({ title, build, options = [], editable = false }) {
   document.querySelectorAll('.print-overlay').forEach((el) => el.remove());
   const state = {};
-  options.forEach((o) => { state[o.key] = o.choices[0][0]; });
+  options.forEach((o) => { state[o.key] = o.type === 'text' || o.type === 'date' ? (o.value || '') : o.choices[0][0]; });
   const el = document.createElement('div');
   el.className = 'print-overlay';
   el.setAttribute('role', 'dialog');
   el.setAttribute('aria-label', 'Lampiran ' + title);
   el.innerHTML = `<div class="print-bar">
       <strong class="print-title">${esc(title)}</strong>
-      ${options.map((o) => `<label class="print-opt">${esc(o.label)}<select data-opt="${esc(o.key)}">${o.choices.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join('')}</select></label>`).join('')}
+      ${options.map((o) => (o.type === 'text' || o.type === 'date'
+        ? `<label class="print-opt">${esc(o.label)}<input data-opt="${esc(o.key)}" type="${o.type === 'date' ? 'date' : 'text'}" maxlength="${o.max || 120}" value="${esc(o.value || '')}" placeholder="${esc(o.placeholder || '')}"></label>`
+        : `<label class="print-opt">${esc(o.label)}<select data-opt="${esc(o.key)}">${o.choices.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join('')}</select></label>`)).join('')}
       <span class="spacer"></span>
       <button type="button" class="btn" data-print>Cetak / Simpan PDF</button>
       <button type="button" class="btn secondary" data-x>Tutup</button>
     </div>
-    <div class="print-hint">Pratinjau kertas A4. Pilih <em>Simpan sebagai PDF</em> di dialog cetak untuk berkas digital. Di HP, buka dari laptop bila hasil cetak perlu rapi.</div>
+    <div class="print-hint">Pratinjau kertas A4. ${editable ? 'Teks di kertas bisa diketik langsung sebelum dicetak (mengubah isian di atas akan menyusun ulang kertas). ' : ''}Pilih <em>Simpan sebagai PDF</em> di dialog cetak untuk berkas digital. Di HP, buka dari laptop bila hasil cetak perlu rapi.</div>
     <div class="paper-wrap"><article class="paper"><p class="lamp-loading">Menyusun lampiran…</p></article></div>`;
   document.body.appendChild(el);
   document.body.classList.add('printing-open');
   const paper = el.querySelector('.paper');
+  if (editable) { paper.contentEditable = 'true'; paper.spellcheck = false; paper.classList.add('editable'); }
   const draw = async () => {
     try { paper.innerHTML = await build(state); }
     catch (e) { paper.innerHTML = `<p class="lamp-empty">Gagal menyusun lampiran: ${esc(e.message || e)}</p>`; }
@@ -109,5 +127,14 @@ export async function openLampiran({ title, build, options = [] }) {
     const sel = e.target.closest('[data-opt]');
     if (sel) { state[sel.dataset.opt] = sel.value; draw(); }
   });
+  let t = null;
+  el.addEventListener('input', (e) => {
+    const inp = e.target.closest('input[data-opt]');
+    if (!inp) return;
+    state[inp.dataset.opt] = inp.value;
+    clearTimeout(t); t = setTimeout(draw, 350);
+  });
   await draw();
 }
+
+export { info as lampiranInfo };

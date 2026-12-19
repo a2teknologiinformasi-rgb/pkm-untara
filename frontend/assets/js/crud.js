@@ -267,7 +267,7 @@ export async function crudPage(main, opts) {
     title: opts.table.doc || opts.title || meta.label,
     build: async () => `${await kopLampiran({ judul: opts.table.doc || opts.title || meta.label })}
       ${formalTable(opts.table.cols, lastShown, { ctx: refs, empty: opts.empty || 'Belum ada data.', group: opts.table.group })}
-      ${opts.table.note ? `<p class="lamp-note">${esc(opts.table.note)}</p>` : ''}${await blokTtd()}${kakiLampiran(lastShown.length + ' baris')}`
+      ${opts.table.note ? `<p class="lamp-note">${esc(opts.table.note)}</p>` : ''}${await blokTtd(opts.table.ttd)}${kakiLampiran(lastShown.length + ' baris')}`
   }));
   const add = $('#add', main);
   if (add) add.addEventListener('click', () => openForm(meta, refs, null, { folder: opts.folder, onSaved: afterSave, prefill: opts.prefill }));

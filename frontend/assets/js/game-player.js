@@ -31,28 +31,23 @@ export async function gamePage(box, query) {
 }
 
 function joinForm(box, pin, my, msg = '') {
+  let last = '';
+  try { last = localStorage.getItem('pkm.game.nama') || ''; } catch { /* abaikan */ }
   box.innerHTML = `<div class="g-player"><form id="gj" class="card g-joincard">
     <h3>Gabung game</h3>${msg ? `<div class="alert err">${esc(msg)}</div>` : ''}
     <div class="field"><label for="gj-pin">PIN game</label><input id="gj-pin" inputmode="numeric" maxlength="6" autocomplete="off" value="${esc(pin)}" placeholder="6 angka di layar depan" required></div>
-    <div class="field" id="gj-nf"><label for="gj-no">Nomor peserta</label><input id="gj-no" autocapitalize="characters" autocomplete="off" placeholder="Contoh A-012"></div>
-    <div class="field hidden" id="gj-mf"><label for="gj-nm">Nama panggilan</label><input id="gj-nm" maxlength="24" autocomplete="off" placeholder="2–24 huruf"></div>
-    <p class="small"><a href="#" id="gj-sw">Tidak punya nomor peserta? Pakai nama panggilan</a></p>
+    <div class="field" id="gj-nf"><label for="gj-nm">Nama kamu</label><input id="gj-nm" maxlength="24" autocomplete="nickname" value="${esc(last)}" placeholder="Nama atau nama panggilan" required></div>
     <button class="btn block big" type="submit">Masuk</button>
-    <p class="small muted mt-8 mb-0">Nomor peserta ada di layar/kartu saat registrasi. Lupa? Tanyakan ke petugas.</p></form></div>`;
+    <p class="small muted mt-8 mb-0">Cukup nama saja. Nama yang sama akan diberi angka di belakangnya.</p></form></div>`;
   const $ = (id) => box.querySelector(id);
-  $('#gj-sw').addEventListener('click', (e) => {
-    e.preventDefault();
-    const toName = $('#gj-mf').classList.contains('hidden');
-    $('#gj-mf').classList.toggle('hidden', !toName); $('#gj-nf').classList.toggle('hidden', toName);
-    e.target.textContent = toName ? 'Pakai nomor peserta' : 'Tidak punya nomor peserta? Pakai nama panggilan';
-  });
   $('#gj').addEventListener('submit', async (e) => {
     e.preventDefault();
     const btn = e.submitter; btn.disabled = true; btn.textContent = 'Masuk…';
     const pinV = $('#gj-pin').value.replace(/\D/g, '');
     try {
-      const useName = !$('#gj-mf').classList.contains('hidden');
-      const r = await P('game.join', { pin: pinV, nomor: useName ? '' : $('#gj-no').value, nama: useName ? $('#gj-nm').value : '' });
+      const nm = $('#gj-nm').value.trim();
+      try { localStorage.setItem('pkm.game.nama', nm); } catch { /* abaikan */ }
+      const r = await P('game.join', { pin: pinV, nama: nm });
       const sess = { sid: r.sid, playerId: r.playerId, token: r.token, pin: pinV };
       save(sess);
       play(box, sess, my);

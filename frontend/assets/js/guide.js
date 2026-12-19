@@ -11,11 +11,9 @@ import { api } from './api.js';
 import { esc, toast, confirmDialog, errorText } from './ui.js';
 import { invalidateRefs } from './crud.js';
 
-/** Kotak panduan. Terbuka pada kunjungan pertama, lalu tertutup (bisa dibuka lagi kapan saja). */
+/** Panduan ringkas: selalu tertutup (hanya satu baris kecil), dibuka bila perlu. Tidak memakan tempat di layar. */
 export function howto(key, title, bodyHtml) {
-  let seen = false;
-  try { seen = localStorage.getItem('pkm.howto.' + key) === '1'; localStorage.setItem('pkm.howto.' + key, '1'); } catch { /* abaikan */ }
-  return `<details class="howto"${seen ? '' : ' open'}><summary>${esc(title)}</summary>${bodyHtml}</details>`;
+  return `<details class="howto" data-k="${esc(key)}"><summary>${esc(title)}</summary><div class="howto-body">${bodyHtml}</div></details>`;
 }
 
 /** Langkah bernomor dalam kartu. steps: [[judul, keterangan], ...] */

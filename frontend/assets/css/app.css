@@ -1152,3 +1152,75 @@ body.proj-open { overflow: hidden; }
   .g-checking, .g-actions .btn.pending, .g-result .g-big, .g-final .pd-name, .g-final .pd-score { animation: none; }
   .g-board.anim li { transition: none !important; transform: none !important; }
 }
+
+/* ===================================================================== v1.4.1 — siaga hari-H, dokumen cetak */
+.chk .row { align-items: center; gap: 10px; }
+.chk-mark { display: inline-flex; width: 26px; height: 26px; border-radius: 50%; align-items: center; justify-content: center; font-weight: 800; flex: none; background: #e7f6ec; color: #17794a; }
+.chk.warn .chk-mark { background: #fff3d6; color: #9a6400; }
+.chk.fail .chk-mark { background: #fde5e5; color: #b42323; }
+.chk .row .title { flex: 1; }
+.readiness { font-size: 1.05rem; }
+.meter { height: 10px; border-radius: 99px; background: var(--line, #e3e7ee); overflow: hidden; margin: 8px 0 10px; }
+.meter span { display: block; height: 100%; background: var(--green, #1f8a4c); border-radius: 99px; transition: width .4s; }
+.cl-item.done label span { text-decoration: line-through; opacity: .6; }
+.cl-item .check { align-items: flex-start; }
+.print-opt input { font: inherit; padding: 6px 8px; border: 1px solid var(--line, #cfd6e2); border-radius: 8px; max-width: 170px; }
+.paper.editable { outline: none; }
+.paper.editable:focus { box-shadow: 0 0 0 3px rgba(47, 111, 214, .35), 0 8px 30px rgba(0, 0, 0, .12); }
+.surat-kop { text-align: center; line-height: 1.35; }
+.surat-kop .k1 { font-weight: 800; font-size: 1.15em; letter-spacing: .04em; text-transform: uppercase; }
+.surat-kop .k2 { font-size: .95em; }
+.surat-garis { border: 0; border-top: 3px double #000; margin: 8px 0 14px; }
+.surat p { margin: 0 0 10px; text-align: justify; }
+.surat p.tgl { text-align: right; }
+.surat .ctr, h2.ctr { text-align: center; text-decoration: underline; margin: 6px 0 14px; }
+.surat table.kv { border-collapse: collapse; margin: 0 0 10px; }
+.surat table.kv td { padding: 1px 8px 1px 0; vertical-align: top; border: 0; }
+.surat table.kv td:first-child { white-space: nowrap; min-width: 110px; }
+.isi-tim { color: #666; font-style: italic; border: 1px dashed #bbb; padding: 8px 10px; border-radius: 6px; }
+@media print { .isi-tim { border-color: #bbb; } }
+td.ttd, th.ttd { min-width: 90px; }
+
+/* v1.4.2 — panduan ringkas: satu baris kecil, isi dibuka bila perlu, tidak mendorong konten */
+.howto { padding: 4px 10px; margin-bottom: 10px; border-radius: 10px; }
+.howto summary { font-weight: 600; font-size: 13px; min-height: 28px; }
+.howto summary::before { width: 18px; height: 18px; font-size: 11px; }
+.howto[open] { padding: 8px 12px 10px; }
+.howto-body { max-height: 46vh; overflow: auto; overscroll-behavior: contain; }
+.flow { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
+
+/* v1.4.2 — proyektor: latar netral (bukan hitam pekat), pesan memuat/gagal, slide lama tetap tampak saat slide baru dimuat */
+.proj { background: #1b1114; }
+.proj .proj-img { background: #1b1114; }
+.proj .proj-msg { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 2; color: #fff; background: rgba(0, 0, 0, .55); padding: 8px 16px; border-radius: 999px; font-size: 15px; opacity: 0; transition: opacity .15s; pointer-events: none; }
+.proj.loading .proj-msg { opacity: 1; transition-delay: .35s; }
+.proj.failed .proj-msg { opacity: 1; background: #8a1c1c; }
+
+/* v1.4.2 — Proposal: bacaan responsif */
+.prop-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+.prop-tools select { flex: 1 1 220px; min-width: 0; }
+.prop-tools input[type=search] { flex: 1 1 160px; min-width: 0; }
+.prop-fs { display: inline-flex; gap: 6px; }
+.prop-hits { margin-bottom: 10px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.chip-btn { border: 1px solid #cfe0fb; background: #f3f8ff; border-radius: 999px; padding: 4px 12px; font: inherit; font-size: 13px; cursor: pointer; min-height: 32px; }
+.prop-wrap { display: grid; grid-template-columns: 1fr; gap: 16px; }
+.prop-toc { display: none; }
+.prop-toc ol { list-style: none; margin: 0; padding: 0; }
+.prop-toc button { display: block; width: 100%; text-align: left; background: none; border: 0; padding: 7px 10px; border-radius: 8px; font: inherit; font-size: 13px; cursor: pointer; color: var(--navy, #0b2a63); }
+.prop-toc button.on { background: #e6efff; font-weight: 700; }
+@media (min-width: 900px) {
+  .prop-wrap { grid-template-columns: 250px minmax(0, 1fr); align-items: start; }
+  .prop-toc { display: block; position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow: auto; }
+  .prop-tools select { display: none; }
+}
+.prop-body { background: #fff; border: 1px solid #e3e8f1; border-radius: 14px; padding: 16px 18px; line-height: 1.65; overflow-wrap: anywhere; }
+.prop-body.fs1 { font-size: 14px; } .prop-body.fs2 { font-size: 16px; } .prop-body.fs3 { font-size: 18px; } .prop-body.fs4 { font-size: 20px; }
+.prop-body h2 { margin-top: 0; font-size: 1.3em; }
+.prop-body h3 { font-size: 1.1em; margin: 1.2em 0 .4em; }
+.prop-body p { margin: .6em 0; }
+.prop-body img, .prop-img { max-width: 100%; height: auto; border-radius: 8px; }
+.prop-tbl { overflow-x: auto; margin: .8em 0; -webkit-overflow-scrolling: touch; }
+.prop-body table { border-collapse: collapse; width: 100%; min-width: 420px; font-size: .92em; }
+.prop-body th, .prop-body td { border: 1px solid #d8dfec; padding: 6px 8px; vertical-align: top; text-align: left; }
+.prop-body th { background: #eef3fb; }
+.prop-pager { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 12px 0 24px; }

@@ -21,6 +21,10 @@ import { materi, dokumentasi, evaluasi } from './views/edukasi.js';
 import { sertifikat, laporan } from './views/hasil.js';
 import { game } from './views/game.js';
 import { proyektor } from './views/proyektor.js';
+import { siaga } from './views/siaga.js';
+import { cetak } from './views/cetak.js';
+import { panduan } from './views/panduan.js';
+import { proposal } from './views/proposal.js';
 import { pengguna, audit, pengaturan, akun } from './views/sistem.js';
 
 const state = { user: null, notif: { items: [], at: 0 } };
@@ -38,13 +42,13 @@ const any = (u, m) => can(u, m, ['K', 'D', 'S', 'A', 'L']);
 
 const ICON_MAP = { beranda: 'home', tugas: 'tasks', agenda: 'calendar', struktur: 'org', pengguna: 'shield', dokumen: 'file', kontak: 'contact', keuangan: 'wallet',
   rundown: 'clipboard', inventaris: 'box', registrasi: 'userplus', peserta: 'idcard', konsumsi: 'coffee', materi: 'book', dokumentasi: 'camera', evaluasi: 'star',
-  sertifikat: 'award', laporan: 'chart', proyektor: 'chart', game: 'game', pengaturan: 'sliders', audit: 'activity', uji: 'test', akun: 'user', tentang: 'info' };
+  sertifikat: 'award', laporan: 'chart', proyektor: 'chart', siaga: 'check', cetak: 'file', panduan: 'info', proposal: 'file', game: 'game', pengaturan: 'sliders', audit: 'activity', uji: 'test', akun: 'user', tentang: 'info' };
 /** Label pendek untuk navigasi bawah HP (agar tidak terpotong dua baris). */
 const SHORT = { registrasi: 'Registrasi', agenda: 'Agenda', beranda: 'Beranda', tugas: 'Tugas' };
 const LOGO = '../assets/img/logo-mark.png';
 
 const NAV = [
-  { group: 'Utama', items: [{ id: 'beranda', label: 'Beranda', show: () => true, view: beranda }] },
+  { group: 'Utama', items: [{ id: 'beranda', label: 'Beranda', show: () => true, view: beranda }, { id: 'panduan', label: 'Panduan', show: () => true, view: panduan }, { id: 'proposal', label: 'Proposal', show: () => true, view: proposal }] },
   { group: 'Kepanitiaan', items: [
     { id: 'tugas', label: 'Tugas', show: (u) => any(u, 'tugas'), view: tugas },
     { id: 'agenda', label: 'Agenda & rapat', show: (u) => any(u, 'agenda'), view: agenda },
@@ -59,6 +63,7 @@ const NAV = [
     { id: 'inventaris', label: 'Perlengkapan', show: (u) => any(u, 'operasional'), view: inventaris },
     { id: 'konsumsi', label: 'Konsumsi', show: (u) => any(u, 'konsumsi'), view: konsumsi }] },
   { group: 'Hari-H', items: [
+    { id: 'siaga', label: 'Siaga hari-H', show: () => true, view: siaga },
     { id: 'registrasi', label: 'Registrasi peserta', show: (u) => can(u, 'peserta', ['K']), view: registrasi },
     { id: 'peserta', label: 'Peserta & rekap', show: (u) => can(u, 'peserta', ['K', 'L']), view: peserta }] },
   { group: 'Edukasi', items: [
@@ -69,6 +74,7 @@ const NAV = [
     { id: 'evaluasi', label: 'Evaluasi', show: () => true, view: evaluasi }] },
   { group: 'Hasil', items: [
     { id: 'sertifikat', label: 'Sertifikat', show: (u) => can(u, 'sertifikat', ['K', 'L']), view: sertifikat },
+    { id: 'cetak', label: 'Dokumen cetak', show: () => true, view: cetak },
     { id: 'laporan', label: 'Laporan & arsip', show: () => true, view: laporan }] },
   { group: 'Sistem', items: [
     { id: 'pengaturan', label: 'Pengaturan', show: (u) => can(u, 'pengaturan', ['K', 'L']) || can(u, 'kegiatan', ['K', 'L']), view: pengaturan },

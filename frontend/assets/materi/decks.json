@@ -1,69 +1,385 @@
 {
  "decks": [
   {
-   "id": "santun-cerdas",
-   "judul": "Santun dan Cerdas di Dunia Maya",
-   "keterangan": "12 slide, tiga materi (Santun, Cerdas, Bertanggung jawab). Catatan pemateri ada di tiap slide (tombol N).",
+   "id": "umum",
+   "judul": "Pembuka dan penutup (semua pemateri/MC)",
+   "keterangan": "Pembuka, alur kegiatan, aturan main, pre-test, game, aksi nyata, post-test, dan ikrar. Catatan pemateri ada di tiap slide (tombol N).",
    "slides": [
     {
      "file": "slide-01.jpg",
-     "judul": "Pembuka: Santun dan Cerdas di Dunia Maya",
-     "catatan": "Pembukaan. Kegiatan terdiri dari tiga materi yang disampaikan oleh tiga mahasiswa Divisi Materi dan Edukasi."
+     "judul": "Santun dan Cerdas di Dunia Maya",
+     "catatan": "PEMBUKA (MC atau pemateri 1, 2 menit). Sapa peserta, sebutkan judul kegiatan, dan jelaskan bahwa hari ini ada tiga materi yang disampaikan tiga mahasiswa, diselingi diskusi, cek fakta, game, dan aksi nyata. Ingatkan bahwa kegiatan ini ruang aman."
     },
     {
      "file": "slide-02.jpg",
-     "judul": "Tiga hal yang kita pelajari",
-     "catatan": "Perkenalkan tiga materi dan urutan kegiatan: materi, diskusi kelompok, cek fakta, game, aksi nyata."
+     "judul": "Alur kegiatan hari ini",
+     "catatan": "ALUR (1 menit). Bacakan garis besar saja. Setiap pemateri wajib tahu urutan seluruh acara agar transisi mulus. Jam adalah rencana; MC menyesuaikan dengan waktu nyata."
     },
     {
      "file": "slide-03.jpg",
-     "judul": "Materi 1: Santun",
-     "catatan": "Ruang digital adalah ruang bersama. Di balik akun ada manusia yang punya perasaan dan martabat. Sila kedua: Kemanusiaan yang adil dan beradab."
+     "judul": "Kita hidup di dunia maya",
+     "catatan": "PEMANTIK (3 menit). Tanya: \"Siapa yang sudah membuka media sosial pagi ini?\" Minta angkat tangan. Lalu sampaikan data survei APJII 2024. Kesimpulan: dunia maya bukan dunia lain, ia bagian dari kehidupan sehari-hari."
     },
     {
      "file": "slide-04.jpg",
-     "judul": "Empat pertanyaan sebelum mengirim",
-     "catatan": "Ajak peserta menjawab keempat pertanyaan untuk contoh komentar. Sebagai simulasi, kelompok mengerjakan lembar kerja kartu kasus komentar."
+     "judul": "Aturan main hari ini",
+     "catatan": "ATURAN MAIN (2 menit). Bacakan tiga aturan dan minta persetujuan peserta. Ini menjadi dasar pembelajaran: kita juga mempraktikkan santun di ruangan ini."
     },
     {
      "file": "slide-05.jpg",
-     "judul": "Kritik yang baik, izin, dan jejak digital",
-     "catatan": "Kaitkan dengan soal pre-test nomor 2, 3, dan 4."
+     "judul": "Tiga hal yang kita pelajari",
+     "catatan": "PETA MATERI (1 menit). Perkenalkan tiga pemateri dan tiga tema. Benang merahnya: Santun (sila kedua), Cerdas (berpikir kritis), Bertanggung jawab (hak, kewajiban, hukum). Tiap materi diakhiri kegiatan praktik."
     },
     {
      "file": "slide-06.jpg",
-     "judul": "Materi 2: Cerdas",
-     "catatan": "Pemateri 2. Bedakan misinformasi dan disinformasi, lalu ajak peserta menilai contoh kabar fiktif buatan panitia."
+     "judul": "Pre-test: cara mengerjakan",
+     "catatan": "PRE-TEST (saat registrasi 07.30-08.10, dipandu Divisi Materi). Tegaskan bahwa ini bukan ujian: hasilnya dipakai untuk melihat apakah kegiatan membantu. Siswa yang tidak membawa HP dibantu panitia (kertas cadangan). Hasil dibaca sebagai indikator, bukan bukti pasti."
     },
     {
      "file": "slide-07.jpg",
-     "judul": "Misinformasi dan disinformasi",
-     "catatan": "Soal pre-test nomor 5 sampai 8 berkaitan dengan slide ini."
+     "judul": "Game cerdas cermat",
+     "catatan": "GAME (12.50-13.20, dipandu Divisi Acara). Peserta masuk dengan PIN dan NAMA PANGGILAN saja. Nama kembar otomatis diberi angka. Pastikan data uji dihapus dan lakukan gladi H-1 dengan banyak HP. Siapkan cadangan kuis lisan bila jaringan buruk."
     },
     {
      "file": "slide-08.jpg",
-     "judul": "Lima langkah cek fakta",
-     "catatan": "Praktik cek fakta berkelompok memakai lembar kerja dan contoh kabar fiktif buatan panitia."
+     "judul": "Aksi nyata: poster kelompok",
+     "catatan": "AKSI NYATA (13.20-14.00). Setiap kelompok membuat satu poster. Satu fasilitator mendampingi satu kelompok. Foto siswa hanya dipublikasikan jika sekolah memberi izin."
     },
     {
      "file": "slide-09.jpg",
-     "judul": "Materi 3: Bertanggung jawab",
-     "catatan": "Pemateri 3. Kebebasan berpendapat punya batas. Setiap pengguna bertanggung jawab atas apa yang ditulis dan dibagikan."
+     "judul": "Post-test dan evaluasi",
+     "catatan": "POST-TEST (14.00-14.30). Jelaskan bahwa hasil dipakai memperbaiki kegiatan berikutnya, bukan menilai individu. Hasil dibaca sebagai indikator karena jarak pre-test dan post-test hanya beberapa jam."
     },
     {
      "file": "slide-10.jpg",
-     "judul": "Hak dan kewajiban warga digital",
-     "catatan": "Batas kebebasan berpendapat: tidak boleh menghina, memfitnah, mengancam, atau menyebarkan kebencian."
+     "judul": "Ikrar kita",
+     "catatan": "PENUTUP (pemateri 3 dan MC). Ajak peserta berdiri dan mengucapkan ikrar bersama. Ucapkan terima kasih kepada sekolah, guru pendamping, dan peserta. Peserta mengisi kartu ikrar saat aksi nyata."
+    }
+   ]
+  },
+  {
+   "id": "materi-1",
+   "judul": "Materi 1 · Santun di Dunia Maya (Pemateri 1)",
+   "keterangan": "Pemateri 1: etika digital, perilaku tidak santun, empat pertanyaan, studi kasus, kritik, izin, jejak digital, mini kuis, dan simulasi komentar. Catatan pemateri ada di tiap slide (tombol N).",
+   "slides": [
+    {
+     "file": "slide-01.jpg",
+     "judul": "Materi 1: Santun di Dunia Maya",
+     "catatan": "PEMATERI 1 (30 menit materi + 40 menit simulasi). Perkenalkan diri secara singkat. Susunan waktu: pemantik 3 menit, konsep 10 menit, studi kasus 8 menit, kritik/izin/jejak 7 menit, mini kuis dan video 2 menit; simulasi komentar 09.00-09.40 dipandu fasilitator."
+    },
+    {
+     "file": "slide-02.jpg",
+     "judul": "Pemantik",
+     "catatan": "PEMANTIK (3 menit). Tanyakan dengan santai, jangan menyalahkan. Tujuan: peserta merasa pengalaman ini wajar dan dialami banyak orang. Jika ada yang bercerita, ucapkan terima kasih. Jangan minta nama orang yang dikomentari."
+    },
+    {
+     "file": "slide-03.jpg",
+     "judul": "Apa itu etika bermedia digital?",
+     "catatan": "KONSEP (3 menit). Hindari istilah rumit. Intinya: dunia maya tetap dunia nyata karena yang membaca adalah manusia. Etika bukan larangan, melainkan cara saling menjaga."
+    },
+    {
+     "file": "slide-04.jpg",
+     "judul": "Pancasila di dunia maya",
+     "catatan": "PANCASILA (4 menit). Pilih contoh ringan per sila. Sila 1: tidak menghina keyakinan orang. Sila 2: komentar yang manusiawi. Sila 3: tidak membuat kelompok saling membenci. Sila 4: beda pendapat dibahas dengan cara baik. Sila 5: adil, tidak mengeroyok orang."
+    },
+    {
+     "file": "slide-05.jpg",
+     "judul": "Di balik akun ada manusia",
+     "catatan": "SILA KEDUA (3 menit). Kemanusiaan yang adil dan beradab. Di balik akun ada manusia yang punya perasaan, keluarga, dan martabat. Tanya: \"Kalau komentar ini dibacakan langsung di depan orangnya, apakah kamu tetap berani?\""
+    },
+    {
+     "file": "slide-06.jpg",
+     "judul": "Bentuk perilaku tidak santun",
+     "catatan": "BENTUK (3 menit). Beri satu contoh rekaan per istilah. Perundungan siber: berulang dan bertujuan menakuti atau mempermalukan. Jangan pakai nama akun sungguhan."
+    },
+    {
+     "file": "slide-07.jpg",
+     "judul": "Dampak bagi korban",
+     "catatan": "DAMPAK (3 menit). Sumber: halaman UNICEF Indonesia tentang cyberbullying. Tekankan bahwa korban kadang enggan bercerita. Karena itu teman yang peka sangat berarti."
+    },
+    {
+     "file": "slide-08.jpg",
+     "judul": "Dampak bagi pelaku dan penonton",
+     "catatan": "DAMPAK LAIN (2 menit). Sampaikan tanpa menakut-nakuti. Pesan utamanya: satu komentar impulsif bisa punya akibat panjang."
+    },
+    {
+     "file": "slide-09.jpg",
+     "judul": "Kamu bisa memilih peran",
+     "catatan": "PERAN PENONTON (2 menit). Tanya: \"Pilihan mana yang paling sering dilakukan orang?\" Dorong peserta memilih peran ketiga dengan cara aman: kirim pesan dukungan pribadi ke korban, laporkan, atau beri tahu guru."
+    },
+    {
+     "file": "slide-10.jpg",
+     "judul": "Empat pertanyaan sebelum mengirim",
+     "catatan": "EMPAT PERTANYAAN (4 menit). Ini inti materi 1. Ajak peserta menjawabnya untuk satu contoh komentar. Pertanyaan ini dipakai lagi pada simulasi komentar."
     },
     {
      "file": "slide-11.jpg",
-     "judul": "Jika mengalami atau melihat perundungan",
-     "catatan": "Soal pre-test nomor 11 berkaitan dengan slide ini."
+     "judul": "Ubah komentar: sebelum dan sesudah",
+     "catatan": "STUDI KASUS 1 (4 menit). Komentar ini rekaan. Minta peserta menyebut bagian yang menyakitkan, lalu menulis ulang. Perhatikan: kritik tetap ada, tetapi menyasar karya dan memberi jalan keluar."
     },
     {
      "file": "slide-12.jpg",
-     "judul": "Ikrar kita",
-     "catatan": "Peserta mengisi kartu ikrar pada sesi aksi nyata, bersama pembuatan poster kelompok."
+     "judul": "Studi kasus: grup kelas",
+     "catatan": "STUDI KASUS 2 (4 menit). Diskusi dengan teman sebangku 1 menit, lalu 2-3 jawaban. Poin: mengunggah foto orang tanpa izin dan mengejeknya melanggar privasi dan martabat, walau dianggap bercanda. Penonton yang ikut tertawa memperkuat perundungan."
+    },
+    {
+     "file": "slide-13.jpg",
+     "judul": "Kritik atau hinaan?",
+     "catatan": "KRITIK VS HINAAN (3 menit). Latihan cepat: bacakan dua kalimat, peserta menebak. Contoh kritik: \"Alurnya kurang jelas di bagian akhir.\" Contoh hinaan: \"Kamu memang tidak bakat.\" Kaitkan dengan pre-test nomor 2."
+    },
+    {
+     "file": "slide-14.jpg",
+     "judul": "Izin dan privasi",
+     "catatan": "IZIN DAN PRIVASI (3 menit). Kaitkan dengan pre-test nomor 3. Contoh sehari-hari yang dekat dengan siswa: foto ramai-ramai di kantin, tangkapan layar chat guru, dan story yang menandai lokasi teman."
+    },
+    {
+     "file": "slide-15.jpg",
+     "judul": "Jejak digital",
+     "catatan": "JEJAK DIGITAL (3 menit). Kaitkan dengan pre-test nomor 4. Pesan: menghapus unggahan tidak selalu menghapus salinan yang sudah diambil orang lain, jadi pikir sebelum mengunggah. Tidak perlu takut, cukup berhati-hati."
+    },
+    {
+     "file": "slide-16.jpg",
+     "judul": "Tips menulis komentar yang baik",
+     "catatan": "TIPS (2 menit). Ajak peserta mencatat satu tips yang paling mungkin mereka pakai. Tips tunda 10 menit sangat membantu mencegah komentar impulsif."
+    },
+    {
+     "file": "slide-17.jpg",
+     "judul": "Mini kuis: benar atau salah?",
+     "catatan": "MINI KUIS (2 menit). Jawaban: 1 SALAH (anonim tidak menghapus dampak pada korban). 2 BENAR. 3 SALAH (perlu izin, dan lucu menurut kita belum tentu menurut orangnya). 4 SALAH (salinan mungkin sudah tersimpan). Tanyakan alasan setiap jawaban."
+    },
+    {
+     "file": "slide-18.jpg",
+     "judul": "Video pemantik (opsional)",
+     "catatan": "VIDEO (maksimal 3 menit, opsional). Putar lewat Mode proyektor > Video materi bila internet stabil. Tonton dulu di rumah: pastikan sopan, tanpa iklan mengganggu, sesuai untuk siswa SMK. Lihat Panduan Alur Kegiatan untuk saran sumber dan kata kunci. Jika tidak ada video, lewati slide ini."
+    },
+    {
+     "file": "slide-19.jpg",
+     "judul": "Simulasi komentar: cara kerja",
+     "catatan": "SIMULASI (09.00-09.40, dipandu fasilitator, bukan pemateri). Pemateri 1 membuka dengan menjelaskan alur ini lalu mendampingi bersama fasilitator. Kartu kasus bersumber dari lampiran proposal (enam kartu). Berikan waktu 15 menit diskusi dan 10 menit presentasi."
+    },
+    {
+     "file": "slide-20.jpg",
+     "judul": "Ringkasan Materi 1",
+     "catatan": "RINGKASAN (1 menit). Minta 2 peserta menyebutkan kembali satu poin dengan kata sendiri. Jawaban sederhana sudah cukup."
+    },
+    {
+     "file": "slide-21.jpg",
+     "judul": "Transisi",
+     "catatan": "TRANSISI. Ucapkan terima kasih dan perkenalkan Pemateri 2. Ingatkan peserta tentang jeda dan ice breaking sebelum materi berikutnya."
+    }
+   ]
+  },
+  {
+   "id": "materi-2",
+   "judul": "Materi 2 · Cerdas Menyaring Informasi (Pemateri 2)",
+   "keterangan": "Pemateri 2: jenis informasi, penyebab hoaks, ciri dan bedah kabar, lima langkah cek fakta, latihan, dan praktik cek fakta. Catatan pemateri ada di tiap slide (tombol N).",
+   "slides": [
+    {
+     "file": "slide-01.jpg",
+     "judul": "Materi 2: Cerdas Menyaring Informasi",
+     "catatan": "PEMATERI 2 (30 menit materi + 35 menit praktik). Susunan waktu: pemantik 3 menit, jenis informasi 6 menit, mengapa hoaks menyebar 4 menit, ciri dan anatomi 6 menit, lima langkah 8 menit, mini kuis dan video 3 menit; praktik cek fakta 10.25-11.00 dipandu fasilitator."
+    },
+    {
+     "file": "slide-02.jpg",
+     "judul": "Pemantik",
+     "catatan": "PEMANTIK (3 menit). Biarkan 2-3 orang bercerita singkat tanpa menyebut nama. Jangan menertawakan: hampir semua orang pernah tertipu. Tujuan: peserta merasa aman mengakui pernah keliru."
+    },
+    {
+     "file": "slide-03.jpg",
+     "judul": "Banjir informasi",
+     "catatan": "BANJIR INFORMASI (2 menit). Tidak semua informasi benar, dan tidak semua yang benar disampaikan dengan niat baik. Karena itu kita perlu saringan di kepala sendiri."
+    },
+    {
+     "file": "slide-04.jpg",
+     "judul": "Tiga jenis informasi bermasalah",
+     "catatan": "JENIS INFORMASI (4 menit). Kaitkan dengan pre-test nomor 5 sampai 8. Tekankan: yang membedakan adalah niat dan akibatnya, tetapi kebiasaan yang kita butuhkan sama: cek sebelum bagikan."
+    },
+    {
+     "file": "slide-05.jpg",
+     "judul": "Mengapa hoaks mudah menyebar?",
+     "catatan": "PENYEBAB (4 menit). Jelaskan bias konfirmasi dengan contoh sederhana: kita lebih cepat percaya kabar yang membuat kita merasa benar. Tombol bagikan hanya satu ketukan, sehingga berpikirnya harus lebih dulu."
+    },
+    {
+     "file": "slide-06.jpg",
+     "judul": "Ciri kabar mencurigakan",
+     "catatan": "CIRI (3 menit). Lima ciri. Minta peserta menyebut satu pengalaman yang cocok dengan salah satu ciri. Ingat: satu ciri belum tentu hoaks, tetapi kalau banyak ciri terpenuhi, waspadalah."
+    },
+    {
+     "file": "slide-07.jpg",
+     "judul": "Bedah kabar rekaan",
+     "catatan": "ANATOMI (3 menit). Kabar ini REKAAN, bukan kejadian nyata. Tunjuk satu per satu tanda: (1) pembuka kapital dan tanda seru, (2) sumber \"katanya orang dalam\", (3) tidak ada tanggal dan nama, (4) perintah sebar. Minta peserta menemukan tanda lain."
+    },
+    {
+     "file": "slide-08.jpg",
+     "judul": "Gambar dan video bisa menipu",
+     "catatan": "VISUAL (3 menit). Foto dan video terlihat meyakinkan, padahal bisa diedit atau dipakai di konteks lain. Karena itu pembuktian bukan hanya dari \"ada gambarnya\". Jelaskan singkat bahwa teknologi AI membuat gambar dan suara palsu semakin mirip aslinya, sehingga pengecekan sumber makin penting."
+    },
+    {
+     "file": "slide-09.jpg",
+     "judul": "Lima langkah cek fakta",
+     "catatan": "LIMA LANGKAH (3 menit). Inti materi 2. Minta peserta mengulang urutannya bersama-sama. Dua slide berikutnya menjelaskan detail."
+    },
+    {
+     "file": "slide-10.jpg",
+     "judul": "Langkah 2 dan 3: sumber dan perbandingan",
+     "catatan": "DETAIL (2 menit). Contoh: situs palsu sering meniru nama media resmi dengan sedikit perubahan huruf. Bandingkan dengan beberapa media, jangan satu saja."
+    },
+    {
+     "file": "slide-11.jpg",
+     "judul": "Langkah 4 dan 5: tanggal dan gambar",
+     "catatan": "DETAIL (2 menit). Bila memungkinkan, demonstrasikan pencarian gambar terbalik di layar menggunakan gambar rekaan panitia. Tampilan layanan dapat berubah, uji dulu sebelum hari-H."
+    },
+    {
+     "file": "slide-12.jpg",
+     "judul": "Alat bantu cek fakta",
+     "catatan": "ALAT BANTU (2 menit). Alat hanya membantu. Cari kata kunci kabar ditambah \"hoaks\" atau \"cek fakta\". Ragu? Lebih baik tidak membagikan."
+    },
+    {
+     "file": "slide-13.jpg",
+     "judul": "Hoaks atau fakta?",
+     "catatan": "LATIHAN 1 (3 menit). Jawaban: 1 SALAH (tanda seru bukan bukti). 2 BENAR (gambar lama sering dipakai ulang). 3 SALAH (banyak dibagikan bukan bukti benar). 4 BENAR. Tanyakan alasan sebelum mengungkap jawaban."
+    },
+    {
+     "file": "slide-14.jpg",
+     "judul": "Latihan: haruskah dibagikan?",
+     "catatan": "LATIHAN 2 (3 menit). Tanda: klaim berlebihan (\"semua penyakit\"), \"dokter terkenal\" tanpa nama, perintah sebar. Contoh balasan baik di grup: \"Sumbernya belum jelas, aku cek dulu ya.\" Kabar kesehatan sebaiknya ditanyakan kepada tenaga kesehatan."
+    },
+    {
+     "file": "slide-15.jpg",
+     "judul": "Dampak hoaks",
+     "catatan": "DAMPAK (2 menit). Jangan terlalu menakut-nakuti. Intinya: satu tombol bagikan bisa berdampak pada banyak orang."
+    },
+    {
+     "file": "slide-16.jpg",
+     "judul": "Kalau terlanjur membagikan",
+     "catatan": "TERLANJUR (2 menit). Normalkan kesalahan. Meminta maaf dan meluruskan adalah tindakan yang dewasa dan bertanggung jawab."
+    },
+    {
+     "file": "slide-17.jpg",
+     "judul": "Video pemantik (opsional)",
+     "catatan": "VIDEO (maksimal 3 menit, opsional). Pilih video tentang hoaks atau cek fakta. Tonton dulu sebelum hari-H. Jika tidak ada video, lewati slide ini. Lihat Panduan Alur Kegiatan untuk sumber dan kata kunci."
+    },
+    {
+     "file": "slide-18.jpg",
+     "judul": "Praktik cek fakta: cara kerja",
+     "catatan": "PRAKTIK (10.25-11.00, dipandu fasilitator). Kartu kasus berasal dari lampiran proposal (delapan kartu), semuanya rekaan panitia. Beri tahu kelompok bahwa \"belum bisa dipastikan\" juga jawaban yang boleh bila bukti kurang."
+    },
+    {
+     "file": "slide-19.jpg",
+     "judul": "Ringkasan Materi 2",
+     "catatan": "RINGKASAN (1 menit). Minta 2 peserta mengulang lima langkah dengan kata sendiri."
+    },
+    {
+     "file": "slide-20.jpg",
+     "judul": "Transisi",
+     "catatan": "TRANSISI. Umumkan waktu kembali ke aula. Ingatkan peserta untuk tidak membagikan kabar yang belum diperiksa selama istirahat."
+    }
+   ]
+  },
+  {
+   "id": "materi-3",
+   "judul": "Materi 3 · Bertanggung Jawab di Dunia Maya (Pemateri 3)",
+   "keterangan": "Pemateri 3: hak, kewajiban, batas kebebasan berpendapat, hukum, data pribadi, keamanan akun, perundungan, dan sumber bantuan. Catatan pemateri ada di tiap slide (tombol N).",
+   "slides": [
+    {
+     "file": "slide-01.jpg",
+     "judul": "Materi 3: Bertanggung Jawab di Dunia Maya",
+     "catatan": "PEMATERI 3 (30 menit materi + diskusi 20 menit). Susunan waktu: pemantik 2 menit, hak dan kewajiban 7 menit, batas dan hukum 6 menit, data pribadi dan akun 7 menit, perundungan dan bantuan 6 menit, mini kuis dan video 2 menit; diskusi singkat 12.30-12.50."
+    },
+    {
+     "file": "slide-02.jpg",
+     "judul": "Pemantik",
+     "catatan": "PEMANTIK (2 menit). Tanya dengan lembut, tidak perlu ada yang bercerita. Hubungkan: kita ingin hak kita dihormati, maka kita juga wajib menghormati hak orang lain."
+    },
+    {
+     "file": "slide-03.jpg",
+     "judul": "Hak warga digital",
+     "catatan": "HAK (3 menit). Kaitkan dengan UUD 1945: Pasal 28E dan 28F tentang kebebasan berpendapat dan memperoleh informasi. Jelaskan dengan bahasa sehari-hari."
+    },
+    {
+     "file": "slide-04.jpg",
+     "judul": "Kewajiban warga digital",
+     "catatan": "KEWAJIBAN (3 menit). Pasal 28J mewajibkan setiap orang menghormati hak asasi orang lain dan membolehkan pembatasan melalui undang-undang. Ini dasar mengapa kebebasan punya batas."
+    },
+    {
+     "file": "slide-05.jpg",
+     "judul": "Batas kebebasan berpendapat",
+     "catatan": "BATAS (3 menit). Bedakan yang boleh dan tidak. Jangan menakut-nakuti. Tekankan bahwa tujuan aturan adalah saling melindungi."
+    },
+    {
+     "file": "slide-06.jpg",
+     "judul": "Aturan hukum yang perlu diketahui",
+     "catatan": "HUKUM (3 menit). Sampaikan secara umum dan netral, bukan sebagai nasihat hukum. Bila ada pertanyaan rinci tentang pasal atau sanksi, sarankan bertanya kepada guru atau sumber resmi. Pesan: jangan menghina, memfitnah, mengancam, atau menyebar kabar bohong."
+    },
+    {
+     "file": "slide-07.jpg",
+     "judul": "Apa saja data pribadi?",
+     "catatan": "DATA PRIBADI (3 menit). Tanyakan: \"Mana yang pernah kamu unggah?\" Seragam dan nama sekolah di foto bisa membuka petunjuk lokasi. Jangan memaksa peserta menjawab di depan umum."
+    },
+    {
+     "file": "slide-08.jpg",
+     "judul": "Jaga akunmu",
+     "catatan": "AKUN (3 menit). Kode OTP adalah kunci masuk akun. Penipu sering berpura-pura menjadi pihak resmi. Pada kegiatan ini sistem tidak pernah meminta kata sandi peserta."
+    },
+    {
+     "file": "slide-09.jpg",
+     "judul": "Studi kasus: pesan hadiah",
+     "catatan": "STUDI KASUS (3 menit). Tanda: hadiah tak diminta, tautan asing, meminta OTP, mendesak. Tindakan: jangan klik, jangan beri OTP, blokir dan laporkan, ceritakan kepada orang dewasa."
+    },
+    {
+     "file": "slide-10.jpg",
+     "judul": "Hak atau kewajiban? Contoh sehari-hari",
+     "catatan": "CONTOH (3 menit). Bacakan situasi lain dan minta peserta menyebutkan masuk kategori mana. Contoh: \"Membalas komentar kasar dengan kata kasar\" termasuk apa? (bukan hak yang dibenarkan; lebih baik laporkan dan blokir)."
+    },
+    {
+     "file": "slide-11.jpg",
+     "judul": "Atur privasi dan keamanan di aplikasi",
+     "catatan": "FITUR PRIVASI (3 menit). Sumber saran: halaman UNICEF Indonesia tentang cyberbullying (pembatasan komentar, filter komentar, blokir dan laporan anonim). Nama menu berbeda-beda di tiap aplikasi, jadi ajak peserta membuka pengaturan akunnya sendiri nanti di rumah."
+    },
+    {
+     "file": "slide-12.jpg",
+     "judul": "Studi kasus: Rina dan komentar jahat",
+     "catatan": "STUDI KASUS (4 menit). Nama dan cerita rekaan. Poin: Rina menyimpan bukti, memblokir, melapor, dan bercerita kepada orang dewasa; teman mendukung dan tidak ikut menyebar; sekolah menindaklanjuti dan memberi ruang aman. Tegaskan korban tidak bersalah."
+    },
+    {
+     "file": "slide-13.jpg",
+     "judul": "Jika kamu mengalami perundungan",
+     "catatan": "PERUNDUNGAN (3 menit). Kaitkan dengan pre-test nomor 11. Tekankan bahwa menyimpan bukti penting, dan bercerita kepada orang dewasa yang dipercaya adalah keberanian, bukan kelemahan."
+    },
+    {
+     "file": "slide-14.jpg",
+     "judul": "Jika kamu melihat perundungan",
+     "catatan": "PENONTON (2 menit). Penonton punya kekuatan besar. Mereka yang tidak ikut menyebarkan sudah mengurangi dampak."
+    },
+    {
+     "file": "slide-15.jpg",
+     "judul": "Ke mana mencari bantuan",
+     "catatan": "BANTUAN (2 menit). Sumber: halaman UNICEF Indonesia tentang cyberbullying yang menyebut layanan TePSA. Pastikan nomor masih berlaku sebelum hari-H. Guru BK atau wali kelas adalah tempat bercerita pertama yang aman."
+    },
+    {
+     "file": "slide-16.jpg",
+     "judul": "Mini kuis: benar atau salah?",
+     "catatan": "MINI KUIS (2 menit). Jawaban: 1 SALAH (ada batas, menghormati hak orang lain). 2 SALAH (OTP rahasia). 3 BENAR. 4 BENAR. Tanyakan alasan."
+    },
+    {
+     "file": "slide-17.jpg",
+     "judul": "Video pemantik (opsional)",
+     "catatan": "VIDEO (maksimal 3 menit, opsional). Pilih video tentang perundungan siber atau keamanan akun. Tonton dulu, pastikan tidak menampilkan korban nyata yang dikenali. Jika tidak ada video, lewati slide ini."
+    },
+    {
+     "file": "slide-18.jpg",
+     "judul": "Diskusi singkat: hak atau kewajiban?",
+     "catatan": "DISKUSI (12.30-12.50). Enam kartu situasi bersumber dari lampiran proposal. Pemateri 3 dan fasilitator berkeliling. Fokus pada alasan, bukan sekadar jawaban benar atau salah."
+    },
+    {
+     "file": "slide-19.jpg",
+     "judul": "Ringkasan Materi 3",
+     "catatan": "RINGKASAN (1 menit). Minta 2 peserta menyebut satu hal yang akan mereka lakukan mulai hari ini."
+    },
+    {
+     "file": "slide-20.jpg",
+     "judul": "Transisi",
+     "catatan": "TRANSISI. Pemateri 3 menyerahkan acara kepada MC. Ingatkan peserta bahwa pertanyaan game berasal dari materi hari ini."
     }
    ]
   }
