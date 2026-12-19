@@ -147,7 +147,7 @@ const TABS = {
       entity: 'pengeluaran', title: 'Pengeluaran', folder: 'keuangan', filters: ['status_pengajuan', 'status_pembayaran', 'budget_id'],
       desc: 'Alur: Draf → Diajukan → Diverifikasi Bendahara → Disetujui Ketua → Dibayar (wajib nota/kuitansi). Saldo hanya berkurang setelah Dibayar.',
       titleField: 'penerima',
-      table: { doc: 'Daftar Pengeluaran Kegiatan', cols: [
+      table: { doc: 'Daftar Pengeluaran Kegiatan', ttd: { peran: 'bendahara' }, cols: [
         { h: 'No', cls: 'c', v: (r, no) => String(no) },
         { h: 'Penerima', v: (r) => r.penerima },
         { h: 'Keperluan', v: (r) => r.deskripsi || '-' },

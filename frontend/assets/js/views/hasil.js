@@ -343,7 +343,7 @@ export function cetakLaporan(rep) {
         return `<h2>${huruf}. ${esc(sec.heading)}</h2>${sec.paragraphs.map((p) => `<p>${esc(p)}</p>`).join('')}
           ${sec.table ? formalTable(colsFinal, rows, { empty: 'Data belum tersedia.' }) : ''}`;
       }).join('');
-      return `${await kopLampiran({ judul: rep.title })}${bagian}<p class="lamp-note">${esc(rep.catatan || '')} Dibuat ${esc(dateTime(rep.generatedAt))}${rep.generatedBy ? ' oleh ' + esc(rep.generatedBy) : ''}.</p>${await blokTtd()}${kakiLampiran(rep.sections.length + ' bagian')}`;
+      return `${await kopLampiran({ judul: rep.title })}${bagian}<p class="lamp-note">${esc(rep.catatan || '')} Dibuat ${esc(dateTime(rep.generatedAt))}${rep.generatedBy ? ' oleh ' + esc(rep.generatedBy) : ''}.</p>${await blokTtd({ peran: 'sekretaris' })}${kakiLampiran(rep.sections.length + ' bagian')}`;
     }
   });
 }

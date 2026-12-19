@@ -10,6 +10,7 @@ import { api } from '../api.js';
 import { esc, $, $$, toast, busy, openDialog, errorText, badge, dateTime, shortDate, hm, JABATAN_INTI } from '../ui.js';
 import { crudPage, getRefs, refName, viewFile, uploadFile } from '../crud.js';
 import { howto, flow, isiOtomatis } from '../guide.js';
+import { pilihSurat } from './cetak.js';
 import { openLampiran, kopLampiran, blokTtd, kakiLampiran, formalTable } from '../print.js';
 
 const TASK_STATUS = ['Belum dimulai', 'Sedang dikerjakan', 'Menunggu pemeriksaan', 'Perlu revisi', 'Selesai', 'Dibatalkan'];
@@ -188,10 +189,6 @@ function bindLampiran(scope) {
 }
 
 const INTI = ['ketua', 'wakil ketua', 'sekretaris', 'bendahara'];
-const KOLOM = {
-  nama: ['nama', 'nim', 'jabatan', 'divisi'],
-  jabatan: ['jabatan', 'nama', 'nim', 'divisi']
-};
 const KOL = {
   nama: { h: 'Nama', v: (m) => m.nama },
   nim: { h: 'NIM', cls: 'nw', v: (m) => m.nim || '-' },
@@ -199,66 +196,79 @@ const KOL = {
   divisi: { h: 'Divisi', v: (m) => m.divisi || '-' }
 };
 
+/** Bagan ringkas: hanya jabatan dan koordinator (daftar lengkap ada di tabel, urutannya sama). */
 function baganCetak(data, anggota) {
   const by = (j) => anggota.filter((m) => m.jabatan.toLowerCase() === j);
-  const box = (m) => `<div class="lamp-org-box top">${esc(m.jabatan)}<br>${esc(m.nama)}${m.nim ? '<br>NIM ' + esc(m.nim) : ''}</div>`;
+  const box = (m) => `<div class="lamp-org-box top">${esc(m.jabatan)}<br>${esc(m.nama)}</div>`;
   const ketua = by('ketua');
   const row2 = [...by('wakil ketua'), ...by('sekretaris'), ...by('bendahara')];
   const divBoxes = data.divisi.map((d) => {
-    const isi = anggota.filter((m) => m.division_id === d.id && !INTI.includes(m.jabatan.toLowerCase()));
-    const koor = data.anggota.find((m) => m.id === d.koordinator_member_id);
-    if (!isi.length && !koor) return '';
-    return `<div class="lamp-org-box"><h4>${esc(d.nama)}</h4>${koor ? `<div><strong>Koordinator:</strong> ${esc(koor.nama)}${koor.nim ? ' (' + esc(koor.nim) + ')' : ''}</div>` : ''}
-      <ul>${isi.filter((m) => !koor || m.id !== koor.id).map((m) => `<li>${esc(m.nama)}${m.nim ? ' (' + esc(m.nim) + ')' : ''}</li>`).join('')}</ul></div>`;
+    const koor = anggota.find((m) => m.koor && m.division_id === d.id);
+    const n = anggota.filter((m) => m.division_id === d.id && !INTI.includes(m.jabatan.toLowerCase())).length;
+    if (!n) return '';
+    return `<div class="lamp-org-box"><h4>${esc(d.nama)}</h4><div>${koor ? 'Koord.: ' + esc(koor.nama) : 'Koordinator belum ditetapkan'}</div><div class="small">${n} orang</div></div>`;
   }).join('');
   return `<div class="lamp-org">
     ${ketua.length ? `<div class="lamp-org-row">${ketua.map(box).join('')}</div><div class="lamp-org-line"></div>` : ''}
     ${row2.length ? `<div class="lamp-org-row">${row2.map(box).join('')}</div><div class="lamp-org-line"></div>` : ''}
-    <div class="lamp-org-row">${divBoxes || '<p class="lamp-empty">Divisi belum memiliki anggota.</p>'}</div></div>`;
+    <div class="lamp-org-row">${divBoxes || ''}</div></div>`;
+}
+
+/** Urutan hierarki: Ketua, Wakil, Sekretaris, Bendahara; lalu per divisi (koordinator dahulu, lalu anggota A–Z). */
+function urutHierarki(anggota) {
+  const inti = (m) => INTI.includes(m.jabatan.toLowerCase());
+  return anggota.slice().sort((a, b) => {
+    if (inti(a) !== inti(b)) return inti(a) ? -1 : 1;
+    if (inti(a)) return a.urut - b.urut || String(a.nama).localeCompare(String(b.nama));
+    return a.div_urut - b.div_urut || (b.koor ? 1 : 0) - (a.koor ? 1 : 0) || String(a.nama).localeCompare(String(b.nama));
+  });
 }
 
 export async function lampiranStruktur() {
   const data = await api('struktur.formal', {}, { timeoutMs: 45000 });
-  const anggota = data.anggota.slice().sort((a, b) => a.urut - b.urut || String(a.nama).localeCompare(String(b.nama)));
+  const anggota = urutHierarki(data.anggota);
   const tanpaNim = anggota.filter((m) => !m.nim).length;
   await openLampiran({
-    title: 'Struktur dan Susunan Panitia',
+    title: 'Susunan Panitia',
     options: [
-      { key: 'urutan', label: 'Urutan kolom', choices: [['nama', 'Nama · NIM · Jabatan'], ['jabatan', 'Jabatan · Nama · NIM']] },
-      { key: 'susunan', label: 'Susunan', choices: [['bagan', 'Bagan + daftar per divisi'], ['daftar', 'Daftar urut jabatan']] }
+      { key: 'bagan', label: 'Bagan', choices: [['tidak', 'Daftar saja'], ['ya', 'Bagan ringkas + daftar']] }
     ],
     build: async (o) => {
-      const keys = KOLOM[o.urutan].filter((k) => !(o.susunan === 'bagan' && k === 'divisi'));
-      const cols = [{ h: 'No', cls: 'c', v: (m, no) => String(no) }].concat(keys.map((k) => KOL[k]));
-      const sorted = o.susunan === 'bagan'
-        ? anggota.slice().sort((a, b) => String(a.divisi).localeCompare(String(b.divisi)) || a.urut - b.urut || String(a.nama).localeCompare(String(b.nama)))
-        : anggota;
-      const tabel = formalTable(cols, sorted, { group: o.susunan === 'bagan' ? (m) => m.divisi || 'Tanpa divisi' : null, empty: 'Belum ada data panitia. Lengkapi di menu Pengguna.' });
-      return `${await kopLampiran({ judul: 'Struktur dan Susunan Panitia' })}
-        ${o.susunan === 'bagan' ? `<h2>A. Bagan struktur</h2>${baganCetak(data, anggota)}<h2>B. Daftar panitia per divisi</h2>` : '<h2>Daftar panitia</h2>'}
+      const cols = [{ h: 'No', cls: 'c', v: (m, no) => String(no) }, KOL.nama, KOL.nim,
+        { h: 'Jabatan', v: (m) => (m.koor && /^anggota$/i.test(m.jabatan) ? 'Koordinator' : m.jabatan) }];
+      const grup = (m) => (INTI.includes(m.jabatan.toLowerCase()) ? 'Pengurus inti' : (m.divisi || 'Tanpa divisi'));
+      const tabel = formalTable(cols, anggota, { group: grup, empty: 'Belum ada data panitia. Lengkapi di menu Pengguna.' });
+      return `${await kopLampiran({ judul: 'Susunan Panitia' })}
+        ${o.bagan === 'ya' ? `<h2>Bagan struktur</h2>${baganCetak(data, anggota)}<h2>Daftar panitia</h2>` : ''}
         ${tabel}
         <p class="lamp-note">Jumlah panitia aktif: ${anggota.length} orang.${tanpaNim ? ` Catatan: ${tanpaNim} orang belum memiliki NIM di data sistem (ditulis "-"). Lengkapi di menu Pengguna sebelum mencetak final.` : ''}</p>
-        ${await blokTtd()}${kakiLampiran(anggota.length + ' panitia')}`;
+        ${kakiLampiran(anggota.length + ' panitia')}`;
     }
   });
 }
 
 function orgChart(divisions, refs) {
   const name = (id) => refName(refs, 'members', id);
-  const ketua = divisions.find((d) => /ketua/i.test(d.nama));
+  const isInti = (m) => JABATAN_INTI.some((j) => String(m.jabatan || '').trim().toLowerCase() === j.toLowerCase());
   const inti = JABATAN_INTI.flatMap((j) => refs.members.filter((m) => String(m.jabatan || '').trim().toLowerCase() === j.toLowerCase()));
-  return `<section class="card"><div class="card-row"><h2>Bagan struktur organisasi</h2><button type="button" class="btn secondary" id="open-struktur">Lampiran formal (nama, NIM, jabatan)</button></div>
+  // Divisi pengurus inti (Ketua dan Wakil Ketua) tidak diulang bila isinya hanya pengurus inti.
+  const kartu = divisions.map((d) => {
+    const isi = refs.members.filter((m) => m.division_id === d.id && !isInti(m))
+      .sort((a, b) => (b.id === d.coordinator_member_id) - (a.id === d.coordinator_member_id) || String(a.nama).localeCompare(String(b.nama)));
+    return { d, isi };
+  }).filter((x) => x.isi.length || !/ketua/i.test(x.d.nama));
+  return `<section class="card"><div class="card-row"><h2>Susunan panitia</h2><button type="button" class="btn secondary" id="open-struktur">Cetak susunan panitia</button></div>
     <div class="org-card head inti"><h3>Pengurus inti</h3>${inti.map((m) => `<div class="small"><strong>${esc(m.jabatan)}</strong> · ${esc(m.nama)}</div>`).join('') || '<div class="small muted">Jabatan Ketua/Wakil/Sekretaris/Bendahara belum diisi di menu Pengguna.</div>'}</div>
-    ${ketua ? `<div class="org-card head"><h3>${esc(ketua.nama)}</h3>${refs.members.filter((m) => m.division_id === ketua.id).map((m) => `<div class="small">${esc(m.nama)}${m.jabatan ? ' · ' + esc(m.jabatan) : ''}</div>`).join('') || '<div class="small muted">Belum ada anggota</div>'}</div>` : ''}
-    <div class="org mt-8">${divisions.filter((d) => d !== ketua).map((d) => `<div class="org-card"><h3>${esc(d.nama)}</h3>
+    <div class="org mt-8">${kartu.map(({ d, isi }) => `<div class="org-card"><h3>${esc(d.nama)}</h3>
       <div class="small muted">Koordinator: ${esc(name(d.coordinator_member_id) || 'belum ditetapkan')}</div>
-      ${refs.members.filter((m) => m.division_id === d.id).map((m) => `<div class="small">${esc(m.nama)}${m.jabatan ? ' · ' + esc(m.jabatan) : ''}</div>`).join('') || '<div class="small muted">Belum ada anggota</div>'}</div>`).join('')}</div></section>`;
+      ${isi.filter((m) => m.id !== d.coordinator_member_id).map((m) => `<div class="small">${esc(m.nama)}${m.jabatan ? ' · ' + esc(m.jabatan) : ''}</div>`).join('') || '<div class="small muted">Belum ada anggota</div>'}</div>`).join('')}</div></section>`;
 }
 
 export async function dokumen(main, ctx) {
   await crudPage(main, {
     entity: 'dokumen', title: 'Surat, dokumen & perizinan', folder: 'surat', filters: ['kategori', 'status'],
     desc: 'Arsip surat dengan nomor otomatis, status, dan riwayat revisi. Perizinan = kategori "Surat permohonan izin".',
+    toolbar: () => [{ label: 'Buat surat', run: () => pilihSurat() }],
     sub: (r) => `<div class="meta">${r.versi ? 'Versi ' + r.versi : 'Belum ada berkas'}${r.penerima ? ' · Kepada ' + esc(r.penerima) : ''}</div>`,
     actions: [
       { label: 'Buat nomor', show: (r) => !r.nomor_surat && r._canEdit, run: async (row, reload) => { const x = await api('documents.number', { id: row.id }); toast('Nomor: ' + x.nomor_surat, 'ok'); reload(); } },

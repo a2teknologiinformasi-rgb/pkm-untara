@@ -44,8 +44,6 @@ async function gameTab(box, ctx) {
           <div class="field"><label for="g-m">Mode</label><select id="g-m"><option value="live">Live: semua bersamaan, dipandu MC</option><option value="mandiri">Mandiri: kerjakan sendiri-sendiri</option></select></div>
           <div class="field"><label for="g-d">Waktu per soal</label><select id="g-d">${[10, 15, 20, 30, 45, 60].map((d) => `<option ${d === 20 ? 'selected' : ''} value="${d}">${d} detik</option>`).join('')}</select></div>
           <div class="field"><label for="g-n">Jumlah soal maksimal</label><input id="g-n" type="number" min="1" max="50" value="10" inputmode="numeric"><div class="hint">Bila bank punya lebih sedikit soal, yang dipakai sebanyak soal yang ada.</div></div>
-          <div class="field"><label for="g-i">Pemain masuk dengan</label><select id="g-i"><option value="nomor">Nomor peserta dari registrasi</option><option value="bebas">Nama panggilan bebas</option></select>
-            <div class="hint">Nomor peserta: nama asli tampil di papan peringkat dan hasil terhubung ke data peserta.</div></div>
           <div class="field"><label class="check"><input type="checkbox" id="g-a" checked> Acak urutan soal</label></div>
         </div>
         <button class="btn" type="submit">Buat game & buka layar</button></form>`
@@ -66,7 +64,7 @@ async function gameTab(box, ctx) {
     e.preventDefault();
     const done = busy(e.submitter, 'Membuat…');
     try {
-      const r = await api('game.create', { judul: $('#g-j', box).value, bank: $('#g-b', box).value, mode: $('#g-m', box).value, durasi: $('#g-d', box).value, maks: $('#g-n', box).value, identitas: $('#g-i', box).value, acak: $('#g-a', box).checked });
+      const r = await api('game.create', { judul: $('#g-j', box).value, bank: $('#g-b', box).value, mode: $('#g-m', box).value, durasi: $('#g-d', box).value, maks: $('#g-n', box).value, identitas: 'bebas', acak: $('#g-a', box).checked });
       if (r.peringatan) toast(r.peringatan, 'warn');
       openHost(r.st.id, pub.url_situs, () => gameTab(box, ctx));
     } catch (err) { toast(errorText(err), 'err'); }
@@ -157,7 +155,7 @@ function openHost(sid, urlSitus, onClose) {
     let body = '';
     if (st.status === 'lobby') {
       body = `<div class="g-lobby"><div class="g-join"><div>Buka di HP:</div><div class="g-url">${esc(url.replace(/^https?:\/\//, '').replace(/\?pin=\d+$/, ''))}</div>
-          <div>lalu masukkan PIN</div><div class="g-bigpin">${esc(st.pin)}</div><div class="small">${st.identitas === 'nomor' ? 'dan nomor peserta (contoh A-012)' : 'dan nama panggilan'}</div></div>
+          <div>lalu masukkan PIN</div><div class="g-bigpin">${esc(st.pin)}</div><div class="small">${st.identitas === 'nomor' ? 'dan nomor peserta (contoh A-012)' : 'lalu ketik nama kamu'}</div></div>
           <div class="g-qrbox">${qrSvg(url)}<div class="small">Pindai untuk bergabung</div></div></div>
         <div class="g-count-big">${data.jumlahPemain} pemain</div>
         <div class="g-chips">${data.pemain.map((p) => `<button class="g-chip" data-kick="${esc(p.id)}" title="Ketuk untuk mengeluarkan">${esc(p.nama)}</button>`).join('') || '<span class="muted-light">Menunggu pemain…</span>'}</div>

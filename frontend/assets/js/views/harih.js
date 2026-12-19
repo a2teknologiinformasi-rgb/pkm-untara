@@ -310,7 +310,7 @@ export async function rundown(main, ctx) {
           ['Hari-H: Tampilan MC/operator', 'Layar besar berisi acara berjalan, sisa waktu, naskah MC, dan acara berikutnya. Tombol Mulai/Selesai mencatat waktu aktual.']
         ])}`);
     },
-    table: { doc: 'Susunan Acara (Rundown)', cols: [
+    table: { doc: 'Susunan Acara (Rundown)', ttd: { divisi: 'Acara' }, cols: [
       { h: 'No', cls: 'c', v: (r, no) => String(no) },
       { h: 'Waktu (WIB)', cls: 'nw', v: (r) => `${r.mulai_rencana} – ${r.selesai_rencana}` },
       { h: 'Durasi', cls: 'c nw', v: (r) => (r._durasi !== undefined ? r._durasi + ' mnt' : '') },
@@ -376,7 +376,7 @@ export async function inventaris(main, ctx) {
           ['Pinjaman dikembalikan', 'Setelah acara, tekan "Tandai dikembalikan" pada barang pinjaman agar tidak ada yang terlupa.']
         ])}`);
     },
-    table: { doc: 'Daftar Perlengkapan Kegiatan', cols: [
+    table: { doc: 'Daftar Perlengkapan Kegiatan', ttd: { divisi: 'Perlengkapan' }, cols: [
       { h: 'No', cls: 'c', v: (r, no) => String(no) },
       { h: 'Barang', v: (r) => r.nama },
       { h: 'Jumlah', cls: 'c', v: (r) => String(r.jumlah ?? '') },

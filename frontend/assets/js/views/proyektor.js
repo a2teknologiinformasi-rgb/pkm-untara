@@ -85,7 +85,7 @@ function play(deck, start = 0) {
   let i = Math.max(0, Math.min(start, deck.slides.length - 1));
   let black = false, notes = false, idleT = null;
   const slides = deck.slides;
-  el.innerHTML = `<img class="proj-img" alt=""><div class="proj-black hidden"></div>
+  el.innerHTML = `<img class="proj-img" alt=""><div class="proj-msg" role="status"></div><div class="proj-black hidden"></div>
     <div class="proj-notes hidden"><strong>Catatan pemateri</strong><p></p></div>
     <div class="proj-ui"><button type="button" data-p="prev" aria-label="Sebelumnya">‹</button>
       <span class="proj-count"></span><button type="button" data-p="next" aria-label="Berikutnya">›</button>
@@ -93,14 +93,27 @@ function play(deck, start = 0) {
       <button type="button" data-p="notes">Catatan (N)</button><button type="button" data-p="full">Layar penuh (F)</button><button type="button" data-p="x">Tutup (Esc)</button></div>
     <div class="proj-bar"><span></span></div>`;
   const img = $('.proj-img', el);
+  // Slide baru ditampilkan hanya setelah gambarnya selesai dimuat; slide sebelumnya tetap tampak (tidak ada layar kosong).
+  // Bila gagal dimuat, dicoba ulang sekali lalu ditampilkan pesan yang jelas.
+  const load = (src, tries = 0) => new Promise((res, rej) => {
+    const im = new Image();
+    im.onload = () => (im.decode ? im.decode().catch(() => {}).then(() => res(src)) : res(src));
+    im.onerror = () => (tries < 1 ? setTimeout(() => load(src, tries + 1).then(res, rej), 400) : rej(new Error('gagal')));
+    im.src = src;
+  });
+  let seq = 0;
   const draw = () => {
     const s = slides[i];
-    img.src = BASE + deck.id + '/' + s.file;
-    img.alt = s.judul;
+    const my = ++seq;
+    const src = BASE + deck.id + '/' + s.file;
+    el.classList.remove('failed'); el.classList.add('loading'); $('.proj-msg', el).textContent = 'Memuat slide…';
+    load(src).then(() => { if (my !== seq) return; img.src = src; img.alt = s.judul; el.classList.remove('loading', 'failed'); })
+      .catch(() => { if (my === seq) { el.classList.remove('loading'); el.classList.add('failed'); $('.proj-msg', el).textContent = 'Gagal memuat slide. Periksa koneksi lalu tekan panah lagi.'; } });
     $('.proj-count', el).textContent = `${i + 1} / ${slides.length} · ${s.judul}`;
+    if (!el.classList.contains('failed')) $('.proj-msg', el).textContent = 'Memuat slide…';
     $('.proj-notes p', el).textContent = s.catatan || '(tidak ada catatan)';
     $('.proj-bar span', el).className = 'w' + Math.round(((i + 1) / slides.length) * 20) * 5;
-    const nx = slides[i + 1]; if (nx) { const pre = new Image(); pre.src = BASE + deck.id + '/' + nx.file; }
+    [1, 2].forEach((k) => { const nx = slides[i + k]; if (nx) { const pre = new Image(); pre.src = BASE + deck.id + '/' + nx.file; } });
   };
   const go = (n) => { i = Math.max(0, Math.min(slides.length - 1, n)); draw(); };
   const close = () => {
