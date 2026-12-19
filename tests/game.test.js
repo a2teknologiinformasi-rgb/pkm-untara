@@ -49,7 +49,7 @@ const st = (who) => ok(call('game.state', { sid: G.st.id, playerId: who.playerId
 const ans = (who, idx, pilihan) => call('game.answer', { sid: G.st.id, playerId: who.playerId, token: who.token, idx, pilihan }, null, who.dev);
 
 test('Membuat game live: PIN 6 angka, soal dari bank, 3 sheet game tersedia', () => {
-  G = ok(call('game.create', { bank: 'PKn Uji', mode: 'live', durasi: 20, maks: 10, acak: false, judul: 'Cerdas Cermat Uji' }, A));
+  G = ok(call('game.create', { bank: 'PKn Uji', mode: 'live', durasi: 20, maks: 10, acak: false, judul: 'Cerdas Cermat Uji', identitas: 'nomor' }, A));
   assert(/^\d{6}$/.test(G.st.pin), 'PIN');
   eq(G.st.total, 3, 'jumlah soal');
   eq(G.st.status, 'lobby');

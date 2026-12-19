@@ -35,9 +35,9 @@ let adminToken = null;
 let anggota = null; // {id, phone, token, pw}
 
 // ------------------------------------------------------------------ setup
-test('setup() pertama tanpa ADMIN_PHONE: 37 sheet dibuat, admin belum dibuat', () => {
+test('setup() pertama tanpa ADMIN_PHONE: 42 sheet dibuat, admin belum dibuat', () => {
   const r = S.setup();
-  eq(r.sheetBaru.length, 41, 'jumlah sheet baru');
+  eq(r.sheetBaru.length, 42, 'jumlah sheet baru');
   assert(/ADMIN_PHONE/.test(r.adminPertama), 'pesan admin belum diisi');
   assert(env.state.props.PEPPER && env.state.props.PEPPER.length > 40, 'pepper dibuat');
   const ss = S.SpreadsheetApp.openById(env.state.props.SPREADSHEET_ID);

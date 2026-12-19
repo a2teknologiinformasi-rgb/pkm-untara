@@ -105,18 +105,20 @@ const assert = (c, m) => { if (!c) throw new Error(m); };
     await page.waitForSelector('text=Isi untuk semua anggota');
   });
 
-  await step('Mode proyektor: 12 slide, navigasi panah, layar hitam, catatan, tutup dengan Esc', async () => {
+  await step('Mode proyektor: 4 deck (10/21/20/20 slide), navigasi panah, layar hitam, catatan, tutup dengan Esc', async () => {
     await go('#/proyektor');
     await page.waitForFunction(() => document.querySelector('[data-offline]') && document.querySelector('[data-offline]').textContent.includes('Siap offline'), null, { timeout: 15000 });
     const off = await page.textContent('[data-offline]');
-    assert(off.includes('12 dari 12'), 'unduh slide: ' + off);
+    assert(off.includes('10 dari 10'), 'unduh slide: ' + off);
+    assert((await page.$$('[data-deck]')).length === 4, 'empat deck: pembuka dan tiga pemateri');
     await page.click('button[data-play]:has-text("Putar")');
     await page.waitForSelector('.proj .proj-img');
-    assert((await page.textContent('.proj-count')).startsWith('1 / 12'), 'slide 1');
+    assert((await page.textContent('.proj-count')).startsWith('1 / 10'), 'slide 1');
     await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowRight');
-    assert((await page.textContent('.proj-count')).startsWith('3 / 12'), 'slide 3');
+    assert((await page.textContent('.proj-count')).startsWith('3 / 10'), 'slide 3');
     await page.keyboard.press('ArrowLeft');
-    assert((await page.textContent('.proj-count')).startsWith('2 / 12'), 'mundur');
+    assert((await page.textContent('.proj-count')).startsWith('2 / 10'), 'mundur');
+    await page.waitForFunction(() => { const i = document.querySelector('.proj-img'); return i && i.complete && i.naturalWidth > 500; }, null, { timeout: 8000 }).catch(() => {});
     const ok = await page.$eval('.proj-img', (i) => i.complete && i.naturalWidth > 500);
     assert(ok, 'gambar slide termuat');
     await page.keyboard.press('n'); assert(await page.isVisible('.proj-notes'), 'catatan');
@@ -141,6 +143,118 @@ const assert = (c, m) => { if (!c) throw new Error(m); };
       await page.waitForSelector('dialog[open]', { state: 'detached' });
       void bank;
     }
+  });
+
+  await step('Siaga: Kesiapan menampilkan putusan jujur; Checklist diisi standar, dicentang, dan tercatat', async () => {
+    await go('#/siaga');
+    await page.waitForSelector('.readiness');
+    const t0 = await page.textContent('.readiness');
+    assert(/Belum siap|Hampir siap|Siap jalan/.test(t0), 'putusan: ' + t0);
+    assert(await page.isVisible('.chk-mark'), 'penanda status');
+    await shot('kesiapan');
+    await page.click('[data-tab="checklist"]');
+    await page.waitForSelector('#cl-seed');
+    await page.click('#cl-seed');
+    await page.waitForSelector('.cl-item');
+    const n = await page.$$eval('.cl-item', (e) => e.length);
+    assert(n >= 25, 'butir: ' + n);
+    await page.click('.cl-item input[type=checkbox]');
+    await page.waitForFunction(() => document.querySelector('.cl-item.done .meta') && /selesai oleh/.test(document.querySelector('.cl-item.done .meta').textContent), null, { timeout: 8000 });
+    await shot('checklist');
+  });
+
+  await step('Dokumen cetak: surat izin terisi dari Pengaturan, isian nomor/tempat menyusun ulang, titik-titik untuk yang belum diketahui', async () => {
+    await go('#/cetak');
+    await page.click('[data-doc="izin"]');
+    await page.waitForSelector('.print-overlay .paper .surat');
+    let t = await page.textContent('.print-overlay .paper');
+    assert(t.includes('Judul Uji Lokal') && t.includes('Permohonan Izin'), 'isi surat');
+    assert(t.includes('……'), 'titik-titik untuk data belum diketahui');
+    await page.fill('.print-overlay [data-opt="nomor"]', '007/PKM/I/2027');
+    await page.waitForFunction(() => document.querySelector('.print-overlay .paper').textContent.includes('007/PKM/I/2027'), null, { timeout: 5000 });
+    assert(await page.$eval('.print-overlay .paper', (p) => p.isContentEditable), 'kertas bisa diketik');
+    await shot('surat-izin');
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('.print-overlay', { state: 'detached' });
+  });
+
+  await step('Dokumen cetak: berita acara, daftar hadir panitia, kerangka laporan akhir terbuka', async () => {
+    for (const [id, cek] of [['ba', 'BERITA ACARA'], ['hadir-panitia', 'DAFTAR HADIR PANITIA'], ['hadir-peserta', 'DAFTAR HADIR PESERTA'], ['kerangka', 'BAB III']]) {
+      await go('#/cetak');
+      await page.click(`[data-doc="${id}"]`);
+      await page.waitForSelector('.print-overlay .paper h1, .print-overlay .paper h2');
+      const t = await page.textContent('.print-overlay .paper');
+      assert(t.includes(cek), id + ': ' + t.slice(0, 80));
+      if (id === 'kerangka') await shot('kerangka-laporan');
+      await page.keyboard.press('Escape');
+      await page.waitForSelector('.print-overlay', { state: 'detached' });
+    }
+  });
+
+  await step('Tanda tangan lampiran: hanya tim pelaksana (tanpa Kaprodi); rundown = Ketua Pelaksana + Koordinator Acara; tugas tanpa tanda tangan', async () => {
+    await go('#/rundown');
+    await page.click('#print-lamp');
+    await page.waitForSelector('.print-overlay .paper .lamp-ttd');
+    let t = await page.textContent('.print-overlay .paper');
+    assert(t.includes('Ketua Pelaksana') && /Koordinator Divisi Acara/.test(t), 'tanda tangan rundown: ' + t.slice(-200));
+    assert(!/Kaprodi|Ketua Program Studi|Dosen/.test(t), 'tidak ada Kaprodi/dosen');
+    await page.keyboard.press('Escape'); await page.waitForSelector('.print-overlay', { state: 'detached' });
+    await go('#/tugas');
+    await page.click('#print-lamp');
+    await page.waitForSelector('.print-overlay .paper');
+    assert(!(await page.$('.print-overlay .paper .lamp-ttd')), 'daftar tugas internal tanpa tanda tangan');
+    await page.keyboard.press('Escape'); await page.waitForSelector('.print-overlay', { state: 'detached' });
+  });
+
+  await step('Susunan panitia: tanpa tanda tangan dan tanpa bagan bawaan; panduan "Cara memakai" tertutup', async () => {
+    await go('#/struktur');
+    assert(!(await page.$('details.howto[open]')), 'panduan tertutup');
+    await page.click('#open-struktur');
+    await page.waitForSelector('.print-overlay .paper table.lamp');
+    assert(!(await page.$('.print-overlay .paper .lamp-ttd')), 'susunan panitia tanpa tanda tangan');
+    assert(!(await page.$('.print-overlay .paper .lamp-org')), 'bagan hanya bila dipilih');
+    await page.selectOption('.print-overlay [data-opt="bagan"]', 'ya');
+    await page.waitForSelector('.print-overlay .paper .lamp-org');
+    await page.keyboard.press('Escape'); await page.waitForSelector('.print-overlay', { state: 'detached' });
+  });
+
+  await step('Surat & perizinan: tombol Buat surat membuka pilihan surat dan surat terbuka (tanda tangan Ketua + Sekretaris)', async () => {
+    await go('#/dokumen');
+    await page.click('button:has-text("Buat surat")');
+    await page.waitForSelector('dialog [data-doc="izin"]');
+    await page.click('dialog [data-doc="izin"]');
+    await page.waitForSelector('.print-overlay .paper .surat');
+    const t = await page.textContent('.print-overlay .paper');
+    assert(t.includes('Ketua Pelaksana') && t.includes('Sekretaris') && !/Kaprodi|Ketua Program Studi/.test(t), 'tanda tangan surat');
+    await page.keyboard.press('Escape'); await page.waitForSelector('.print-overlay', { state: 'detached' });
+  });
+
+  await step('Proposal: bacaan responsif (daftar isi di layar lebar, pilihan bagian di HP), tanpa NIM/NIDN', async () => {
+    await go('#/proposal');
+    await page.waitForSelector('#prop-body h2');
+    assert(await page.isVisible('.prop-toc'), 'daftar isi tampil di layar lebar');
+    await page.click('.prop-toc button:has-text("BAB I PENDAHULUAN")');
+    assert((await page.textContent('#prop-body h2')).includes('BAB I'), 'pindah bagian');
+    await page.click('#prop-next');
+    const all = [];
+    for (let i = 0; i < 11; i += 1) { all.push(await page.textContent('#prop-body')); if (await page.isDisabled('#prop-next')) break; await page.click('#prop-next'); }
+    assert(!/NIM\s*\d|NIDN\s*\d/.test(all.join(' ')), 'tanpa NIM/NIDN');
+    await page.setViewportSize({ width: 390, height: 780 });
+    await go('#/proposal');
+    await page.waitForSelector('#prop-body h2');
+    assert(!(await page.isVisible('.prop-toc')) && await page.isVisible('#prop-sel'), 'HP: pilihan bagian, bukan daftar isi samping');
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 2);
+    assert(!overflow, 'tidak ada geser horizontal halaman di HP');
+    await shot('proposal-hp');
+    await page.setViewportSize({ width: 1280, height: 800 });
+  });
+
+  await step('Game: pemain masuk hanya dengan nama (tanpa kolom nomor peserta)', async () => {
+    const pg = await ctx.newPage();
+    await pg.goto(base + '/#/game');
+    await pg.waitForSelector('#gj-nm');
+    assert(!(await pg.$('#gj-no')), 'tidak ada kolom nomor peserta');
+    await pg.close();
   });
 
   await step('Tidak ada error JavaScript atau pelanggaran CSP', async () => {

@@ -175,9 +175,9 @@ const reg = (nama) => ok(call('participants.register', { nama, kelas: 'XI', juru
 test('Game dari SEMUA bank soal: 22 soal bisa dimainkan sekaligus (bukan hanya 10 atau 12)', () => {
   for (let i = 0; i < 12; i++) ok(call('crud.save', { entity: 'soal', record: { bank: 'Tes Uji', jenis: 'Pre-test', pertanyaan: 'Soal tes ' + i, opsi_json: 'A\nB\nC\nD', kunci: 1 } }, A));
   for (let i = 0; i < 10; i++) ok(call('crud.save', { entity: 'soal', record: { bank: 'Game Uji', jenis: 'Post-test', pertanyaan: 'Soal game ' + i, opsi_json: 'A\nB\nC\nD', kunci: 2 } }, A));
-  G = ok(call('game.create', { bank: '*', mode: 'live', durasi: 20, maks: 50, acak: true, judul: 'Semua soal' }, A));
+  G = ok(call('game.create', { bank: '*', identitas: 'nomor', mode: 'live', durasi: 20, maks: 50, acak: true, judul: 'Semua soal' }, A));
   eq(G.st.total, 22, 'semua soal terambil');
-  const G2 = ok(call('game.create', { bank: 'Game Uji', mode: 'live', maks: 50 }, A));
+  const G2 = ok(call('game.create', { bank: 'Game Uji', identitas: 'nomor', mode: 'live', maks: 50 }, A));
   eq(G2.st.total, 10, 'satu bank tetap hanya isinya');
 });
 
@@ -204,7 +204,7 @@ test('Mulai game tidak menulis Sheets (cepat); waktu mulai tersimpan saat game d
 });
 
 test('Mode mandiri: jawaban mengembalikan soal berikutnya; waktu dari HP dibatasi waktu nyata', () => {
-  const g = ok(call('game.create', { bank: 'Game Uji', mode: 'mandiri', durasi: 30, maks: 3, acak: false }, A));
+  const g = ok(call('game.create', { bank: 'Game Uji', identitas: 'nomor', mode: 'mandiri', durasi: 30, maks: 3, acak: false }, A));
   const n = reg('Eka');
   const p = Object.assign(ok(join(g.st.pin, n, 'hpx')), { dev: 'hpx' });
   ok(call('game.start', { sid: g.st.id }, A));
@@ -222,7 +222,7 @@ test('Mode mandiri: jawaban mengembalikan soal berikutnya; waktu dari HP dibatas
 });
 
 test('Percepatan game tidak membuka kunci jawaban lewat status pemain saat soal berjalan', () => {
-  const g = ok(call('game.create', { bank: 'Game Uji', mode: 'live', durasi: 30, maks: 2, acak: false }, A));
+  const g = ok(call('game.create', { bank: 'Game Uji', identitas: 'nomor', mode: 'live', durasi: 30, maks: 2, acak: false }, A));
   const p = Object.assign(ok(join(g.st.pin, reg('Fani'), 'hpf')), { dev: 'hpf' });
   ok(call('game.start', { sid: g.st.id }, A));
   const s = ok(call('game.state', { sid: g.st.id, playerId: p.playerId, token: p.token }, null, 'hpf'));

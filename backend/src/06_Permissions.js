@@ -59,7 +59,7 @@ var DEFAULT_ROLES = [
   { kode: 'operator_acara', nama: 'Operator Acara/MC (Hari-H)', deskripsi: 'Menjalankan rundown pada tanggal acara', sistem: true, sementara: true,
     perms: { rundown: 'K', materi: 'L', agenda: 'L' } },
   { kode: 'editor_publikasi', nama: 'Editor Publikasi', deskripsi: 'Menyetujui konten publik', sistem: true, sementara: false,
-    perms: { publikasi: 'K', materi: 'L' } }
+    perms: { publikasi: 'K', materi: 'K' } }
 ];
 
 var Perm = {
@@ -184,6 +184,12 @@ var Perm = {
           out.perluDitinjau.push(m.nama);
         }
       });
+    }
+    // v1.4.1: Editor Publikasi harus bisa MENGUBAH status materi/dokumentasi menjadi Publik (dulu hanya melihat, sehingga
+    // hanya Ketua/Admin yang bisa). Hanya diubah bila izinnya masih persis bawaan lama; izin yang sudah disesuaikan tidak disentuh.
+    var edp = Perm.roleByKode('editor_publikasi');
+    if (edp && edp.permissions_json && edp.permissions_json.materi === 'L' && edp.permissions_json.publikasi === 'K' && Object.keys(edp.permissions_json).length === 2) {
+      Db.update('Roles', edp.id, { permissions_json: { publikasi: 'K', materi: 'K' } }, 'migrasi-1.4.1'); out.diubah.push('editor_publikasi');
     }
     Db.all('Members').forEach(function (m) { Auth.invalidatePerms(m.id); });
     if (out.diubah.length || out.ketuaDitambahkan.length || out.perluDitinjau.length) {

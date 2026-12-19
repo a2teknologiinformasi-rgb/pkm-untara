@@ -122,6 +122,9 @@ var SCHEMA_DEF = {
     cols: ['expense_id', 'keputusan', 'oleh', 'catatan'] },
 
   // ---------- Edukasi & Media ----------
+  Checklist: { group: 'Operasional', desc: 'Checklist hari-H per divisi (H-1, pagi, saat acara, setelah acara)',
+    common: true, scoped: true,
+    cols: ['fase', 'division_id', 'item', 'urutan:number', 'selesai:bool', 'selesai_oleh', 'selesai_at', 'catatan'] },
   Materials: { group: 'Edukasi', desc: 'Materi edukasi',
     common: true, scoped: true,
     cols: ['judul', 'kategori', 'urutan:number', 'isi', 'drive_file_id', 'youtube_url', 'tujuan', 'referensi',

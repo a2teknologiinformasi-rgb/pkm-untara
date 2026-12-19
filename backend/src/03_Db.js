@@ -337,6 +337,13 @@ var Db = (function () {
      *  - kolom yang kurang ditambahkan di akhir;
      *  - tidak ada kolom/data yang dihapus atau digandakan.
      */
+    /** Pastikan satu sheet ada (dibuat lewat initSchema bila belum): dipakai fitur baru agar tidak wajib menjalankan setup ulang. */
+    ensureSheet: function (name) {
+      if (ss().getSheetByName(name)) return false;
+      this.initSchema();
+      return true;
+    },
+
     initSchema: function () {
       var book = ss();
       var schema = getSchema();

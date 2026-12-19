@@ -130,7 +130,7 @@ var Game = {
     var mode = d.mode === 'mandiri' ? 'mandiri' : 'live';
     var durasi = Math.max(5, Math.min(120, parseInt(d.durasi, 10) || 20));
     var maks = Math.max(1, Math.min(50, parseInt(d.maks, 10) || 10));
-    var identitas = d.identitas === 'bebas' ? 'bebas' : 'nomor';
+    var identitas = d.identitas === 'nomor' ? 'nomor' : 'bebas'; // bawaan: cukup nama panggilan (lebih cepat dan seru)
     var semua = bank === '*';
     var rows = Crud.activeRows({ sheet: 'Questions' }).filter(function (q) { return semua || q.bank === bank; });
     if (!rows.length) throw new AppError('BAD_REQUEST', semua ? 'Belum ada soal di bank soal mana pun.' : 'Bank soal "' + bank + '" belum berisi soal.');

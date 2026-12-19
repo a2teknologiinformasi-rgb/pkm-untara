@@ -186,11 +186,30 @@ var Template = {
     var set = Settings.map();
     var ttd = [[set.penanda_tangan_1_nama, set.penanda_tangan_1_jabatan], [set.penanda_tangan_2_nama, set.penanda_tangan_2_jabatan]]
       .filter(function (x) { return x[0]; }).map(function (x) { return { nama: x[0], jabatan: x[1] || '' }; });
+    // Tim pelaksana untuk tanda tangan lampiran: hanya nama dan jabatan panitia aktif (tanpa NIM). Tidak ada nama karangan.
+    var active = {};
+    Db.all('Users').forEach(function (u) { if (u.status === 'aktif') active[u.member_id] = true; });
+    var mem = Db.all('Members').filter(function (m) { return active[m.id]; });
+    var byId = {};
+    mem.forEach(function (m) { byId[m.id] = m; });
+    function byJabatan(j) {
+      var f = mem.filter(function (m) { return String(m.jabatan || '').trim().toLowerCase() === j; })[0];
+      return f ? f.nama : '';
+    }
+    var tim = {
+      ketua: byJabatan('ketua') || (ttd[0] ? ttd[0].nama : ''),
+      sekretaris: byJabatan('sekretaris'), bendahara: byJabatan('bendahara'),
+      divisi: Db.all('Divisions').sort(function (a, b) { return (a.urutan || 0) - (b.urutan || 0); }).map(function (d) {
+        var k = byId[d.coordinator_member_id];
+        if (!k) k = mem.filter(function (m) { return m.division_id === d.id && /koordinator/i.test(String(m.jabatan || '')); })[0];
+        return { nama: d.nama, koordinator: k ? k.nama : '' };
+      })
+    };
     return {
       kegiatan: { judul: set.judul_kegiatan || '', tema: set.tema_kegiatan || '', tanggal: set.tanggal_kegiatan || '', mitra: set.mitra || '', lokasi_mitra: set.lokasi_mitra || '',
         perguruan_tinggi: set.perguruan_tinggi || '', program_studi: set.program_studi || '', kelas: set.kelas || '', mata_kuliah: set.mata_kuliah || '',
         dosen_pengampu: set.dosen_pengampu || '', penyelenggara: set.penyelenggara || '' },
-      ttd: ttd
+      ttd: ttd, tim: tim
     };
   },
 
@@ -200,15 +219,15 @@ var Template = {
    */
   struktur: function () {
     var divs = Db.all('Divisions').sort(function (a, b) { return (a.urutan || 0) - (b.urutan || 0); });
-    var divName = {};
-    divs.forEach(function (d) { divName[d.id] = d.nama; });
+    var divName = {}, divUrut = {}, koorOf = {};
+    divs.forEach(function (d, i) { divName[d.id] = d.nama; divUrut[d.id] = i + 1; if (d.coordinator_member_id) koorOf[d.coordinator_member_id] = d.id; });
     var active = {};
     Db.all('Users').forEach(function (u) { if (u.status === 'aktif') active[u.member_id] = true; });
     var rank = { 'ketua': 1, 'wakil ketua': 2, 'sekretaris': 3, 'bendahara': 4, 'koordinator divisi': 5, 'koordinator': 5 };
     var anggota = Db.all('Members').filter(function (m) { return active[m.id]; }).map(function (m) {
       var j = String(m.jabatan || '').trim();
       return { id: m.id, nama: m.nama, nim: m.nim || '', jabatan: j || 'Anggota', division_id: m.division_id || '', divisi: divName[m.division_id] || '',
-        urut: rank[j.toLowerCase()] || 9 };
+        urut: rank[j.toLowerCase()] || (koorOf[m.id] ? 5 : 9), div_urut: divUrut[m.division_id] || 99, koor: !!koorOf[m.id] || /koordinator/i.test(j) };
     });
     var set = Settings.map();
     return {

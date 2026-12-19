@@ -390,12 +390,12 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
     const pin = (await host.textContent('.g-bigpin')).trim();
     assert(/^\d{6}$/.test(pin), 'PIN ' + pin);
     const players = [];
-    for (const [nomor, n] of [[member.nomor1, 'p1'], ['A-002', 'p2']]) {
+    for (const [nama, n] of [['Budi Santoso', 'p1'], ['Citra Dewi', 'p2']]) {
       const c = await browser.newContext(iphone);
       const p = await c.newPage(); p.setDefaultTimeout(15000); watch(p);
       await p.goto(`${base}/#/game?pin=${pin}`);
-      await p.waitForSelector('#gj-no');
-      await p.fill('#gj-no', nomor);
+      await p.waitForSelector('#gj-nm');
+      await p.fill('#gj-nm', nama);
       await p.click('#gj button[type=submit]');
       await p.waitForSelector('text=Kamu sudah masuk');
       players.push({ c, p, n });
