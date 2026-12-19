@@ -8,7 +8,7 @@ Copyright (c) 2026 Fatur Rizky Fahriansyah. All rights reserved. Lihat [`LICENSE
 Pelaksana kegiatan: Mahasiswa Kelas 3A2 Program Studi Teknologi Informasi, Universitas Tangerang Raya.
 Mitra: SMKS Gyokai Kompeten Indonesia, Jeungjing, Cisoka, Kabupaten Tangerang.
 
-**Status:** frontend v1.4.0, backend v1.4.0. Terpasang di https://pkm-untara.web.id. Semua modul sudah dibangun, identitas dan tampilan baru sudah diterapkan, dan semua uji lokal lulus. Langkah berikutnya: deploy dan Uji Sistem di Google sungguhan. Lihat [`PROJECT_STATUS.md`](PROJECT_STATUS.md) dan [`AUDIT_DAN_REKOMENDASI.md`](AUDIT_DAN_REKOMENDASI.md).
+**Status:** frontend v1.4.2, backend v1.4.2. Terpasang di https://pkm-untara.web.id. Semua modul sudah dibangun, identitas dan tampilan baru sudah diterapkan, dan semua uji lokal lulus. Langkah berikutnya: deploy dan Uji Sistem di Google sungguhan. Lihat [`PROJECT_STATUS.md`](PROJECT_STATUS.md) dan [`AUDIT_DAN_REKOMENDASI.md`](AUDIT_DAN_REKOMENDASI.md).
 
 ## Fitur
 

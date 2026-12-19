@@ -2,7 +2,7 @@
 
 Dibuat otomatis dari `backend/src/02_Schema.js` dengan `node scripts/gen-schema-doc.js`. Jangan diedit manual.
 
-Satu spreadsheet utama berisi **40 sheet data** + 1 sheet uji (`_PocLog`, boleh dihapus setelah PoC). Spreadsheet dibuat oleh `setup()` di akun Google proyek dan **tidak dibagikan** ke siapa pun.
+Satu spreadsheet utama berisi **41 sheet data** + 1 sheet uji (`_PocLog`, boleh dihapus setelah PoC). Spreadsheet dibuat oleh `setup()` di akun Google proyek dan **tidak dibagikan** ke siapa pun.
 
 ## Aturan umum
 
@@ -47,19 +47,20 @@ Satu spreadsheet utama berisi **40 sheet data** + 1 sheet uji (`_PocLog`, boleh 
 | 26 | `Income` | Keuangan | ya | ya | Pemasukan selain iuran |
 | 27 | `Expenses` | Keuangan | ya | ya | Pengeluaran: status pengajuan dan status pembayaran terpisah |
 | 28 | `ExpenseApprovals` | Keuangan | ya | - | Riwayat keputusan persetujuan pengeluaran |
-| 29 | `Materials` | Edukasi | ya | ya | Materi edukasi |
-| 30 | `Questions` | Edukasi | ya | ya | Bank soal (latihan, pre-test, post-test) |
-| 31 | `GameSessions` | Edukasi | ya | ya | Sesi game kuis (live/mandiri): PIN, bank soal, status, juara |
-| 32 | `GamePlayers` | Edukasi | ya | ya | Pemain dan skor akhir per sesi game (disimpan saat game diakhiri) |
-| 33 | `GameAnswers` | Edukasi | ya | ya | Jawaban pemain per soal (pilihan, benar, poin, waktu jawab) |
-| 34 | `Media` | Media | ya | ya | Foto/video dokumentasi dengan status izin publikasi |
-| 35 | `EvaluationForms` | Evaluasi | ya | ya | Formulir evaluasi peserta dan panitia |
-| 36 | `EvaluationResponses` | Evaluasi | ya | ya | Jawaban evaluasi (online, kertas, kios) |
-| 37 | `Certificates` | Hasil | ya | ya | Sertifikat: nomor unik, hash kode verifikasi, status |
-| 38 | `Reports` | Hasil | ya | ya | Laporan dengan alur persetujuan dan versi |
-| 39 | `MessageQueue` | Sistem | - | - | Log/antrean pesan WhatsApp. Isi OTP tidak pernah disimpan |
-| 40 | `AuditLogs` | Sistem | - | - | Jejak aktivitas penting |
-| 41 | `_PocLog` | Uji | - | - | Catatan uji baca/tulis PoC |
+| 29 | `Checklist` | Operasional | ya | ya | Checklist hari-H per divisi (H-1, pagi, saat acara, setelah acara) |
+| 30 | `Materials` | Edukasi | ya | ya | Materi edukasi |
+| 31 | `Questions` | Edukasi | ya | ya | Bank soal (latihan, pre-test, post-test) |
+| 32 | `GameSessions` | Edukasi | ya | ya | Sesi game kuis (live/mandiri): PIN, bank soal, status, juara |
+| 33 | `GamePlayers` | Edukasi | ya | ya | Pemain dan skor akhir per sesi game (disimpan saat game diakhiri) |
+| 34 | `GameAnswers` | Edukasi | ya | ya | Jawaban pemain per soal (pilihan, benar, poin, waktu jawab) |
+| 35 | `Media` | Media | ya | ya | Foto/video dokumentasi dengan status izin publikasi |
+| 36 | `EvaluationForms` | Evaluasi | ya | ya | Formulir evaluasi peserta dan panitia |
+| 37 | `EvaluationResponses` | Evaluasi | ya | ya | Jawaban evaluasi (online, kertas, kios) |
+| 38 | `Certificates` | Hasil | ya | ya | Sertifikat: nomor unik, hash kode verifikasi, status |
+| 39 | `Reports` | Hasil | ya | ya | Laporan dengan alur persetujuan dan versi |
+| 40 | `MessageQueue` | Sistem | - | - | Log/antrean pesan WhatsApp. Isi OTP tidak pernah disimpan |
+| 41 | `AuditLogs` | Sistem | - | - | Jejak aktivitas penting |
+| 42 | `_PocLog` | Uji | - | - | Catatan uji baca/tulis PoC |
 
 ## Kolom per sheet
 
@@ -633,6 +634,28 @@ Riwayat keputusan persetujuan pengeluaran.
 | `expense_id` | string |
 | `keputusan` | string |
 | `oleh` | string |
+| `catatan` | string |
+| `created_at` | string |
+| `created_by` | string |
+| `updated_at` | string |
+| `updated_by` | string |
+| `deleted_at` | string |
+
+### Checklist
+
+Checklist hari-H per divisi (H-1, pagi, saat acara, setelah acara).
+
+| Kolom | Tipe |
+| --- | --- |
+| `id` | string |
+| `kegiatan_id` | string |
+| `fase` | string |
+| `division_id` | string |
+| `item` | string |
+| `urutan` | number |
+| `selesai` | bool |
+| `selesai_oleh` | string |
+| `selesai_at` | string |
 | `catatan` | string |
 | `created_at` | string |
 | `created_by` | string |

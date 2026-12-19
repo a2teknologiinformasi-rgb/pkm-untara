@@ -3,6 +3,26 @@
 PKM-UNTARA Management System — Copyright (c) 2026 Fatur Rizky Fahriansyah. All rights reserved.
 Seluruh versi di bawah dirancang dan dikembangkan oleh **Fatur Rizky Fahriansyah** (System Designer, Developer & Project Creator).
 
+## 1.4.2 — 19 Desember 2026 (lampiran, struktur, PPT, proposal)
+
+- **Tanda tangan lampiran** hanya tim pelaksana: Ketua Pelaksana + koordinator divisi terkait (Rundown: Acara; Perlengkapan: Operasional dan Perlengkapan; Pengeluaran: Bendahara; surat dan laporan: Sekretaris). Daftar internal (tugas, agenda, susunan panitia, kerangka laporan) tanpa tanda tangan. Nama yang belum diisi di sistem dibiarkan titik-titik. Tanpa Kaprodi/dosen.
+- **Susunan panitia:** urut hierarki (Ketua, Wakil, Sekretaris, Bendahara, lalu per divisi dengan koordinator di atas). Bagan hanya opsional dan ringkas; tampilan di layar tidak lagi mengulang pengurus inti.
+- **Panduan "Cara memakai"** kini selalu tertutup satu baris kecil dan bisa dibuka bila perlu.
+- **Surat & perizinan:** tombol "Buat surat" (izin, undangan, berita acara).
+- **Proyektor:** slide baru tampil setelah gambarnya termuat (tidak ada layar kosong), latar bukan hitam pekat, pesan memuat/gagal yang jelas, dua slide berikutnya dimuat lebih dulu.
+- **Empat PPT materi baru (71 slide):** Pembuka dan penutup (10), Materi 1 Santun (21), Materi 2 Cerdas (20), Materi 3 Bertanggung jawab (20), masing-masing dengan studi kasus, mini kuis, latihan, slot video, dan catatan pemateri. Mode proyektor menampilkan keempat deck.
+- **Menu Proposal:** bacaan responsif (daftar isi, satu bagian per layar, ukuran huruf, pencarian). NIM/NIDN dan lampiran instrumen tidak dimuat.
+- Backend: `lampiran.info` menambah `tim` (ketua, sekretaris, bendahara, koordinator divisi); `struktur.formal` menambah `div_urut` dan `koor`.
+
+## 1.4.1 — 19 Desember 2026 (siaga hari-H, dokumen cetak, game nama saja)
+
+- **Siaga hari-H:** pemeriksaan kesiapan otomatis (identitas, panitia, tugas, materi, soal, perlengkapan, keuangan, data uji tersisa, akun cadangan, kecepatan login) dan checklist per divisi (H-1, pagi, saat acara, setelah acara) dengan catatan siapa dan kapan. Sheet `Checklist` dibuat otomatis saat pertama dipakai.
+- **Dokumen cetak:** surat permohonan izin, surat undangan, berita acara, daftar hadir peserta/panitia, kerangka laporan akhir BAB I–IV. Isian yang belum diketahui diberi titik-titik; kertas bisa diketik langsung.
+- **Panduan per peran** di dalam aplikasi.
+- **Game:** pemain masuk cukup dengan nama panggilan (nama kembar diberi angka); pilihan nomor peserta dihapus dari form MC.
+- **Izin:** Editor Publikasi kini dapat mengubah materi/dokumentasi menjadi Publik (migrasi hanya mengubah izin bawaan lama).
+- Draf Laporan Akhir (Word) dari isi proposal, bagian hasil dikosongkan untuk diisi data nyata.
+
 ## 1.4.0 — 18 Desember 2026 (kecepatan, lampiran cetak, mode proyektor, game; backend + frontend)
 
 Dari evaluasi panitia: situs terasa lambat, rundown/struktur/laporan hanya berbentuk kartu, materi hanya teks, game kurang responsif, dialog terlalu besar, fitur Tugas/Perlengkapan/Keuangan sulit dipahami.

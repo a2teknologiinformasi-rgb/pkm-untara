@@ -64,14 +64,17 @@ Masuk ke dashboard sebagai Ketua (butuh izin Kegiatan), lalu buka **Sertifikat â
 
 ---
 
-## Pembaruan ke v1.4.0 (kecepatan, lampiran, proyektor, game)
+## Pembaruan ke v1.4.2 (mencakup v1.4.0 dan v1.4.1)
 
 Urutan wajib: backend dulu, baru frontend.
 
-1. **Apps Script:** ganti seluruh isi `Code.gs` dengan `dist/Code.gs` v1.4.0, simpan, lalu **Deploy > Kelola deployment > Edit > Versi baru > Deploy** (URL `/exec` tetap sama).
+1. **Apps Script:** ganti seluruh isi `Code.gs` dengan `dist/Code.gs` v1.4.2, simpan, lalu **Deploy > Kelola deployment > Edit > Versi baru > Deploy** (URL `/exec` tetap sama).
 2. **Properti Skrip:** buka Pengaturan proyek > Properti skrip. Jika ada `PBKDF2_ITER`, ubah ke `1000` atau hapus barisnya (nilai 10000 membuat login tetap lambat). Jangan ubah properti lain.
 3. **Login pertama setelah update** untuk akun lama sengaja lebih lambat sekali (kata sandi di-hash ulang ke format ringan). Login berikutnya cepat.
-4. **Frontend:** unggah isi folder `frontend/` ke GitHub Pages (termasuk folder baru `assets/materi/`). Setelah itu buka situs, tekan muat ulang keras (atau pasang ulang PWA) supaya service worker v1.4.0 aktif.
+4. **Frontend:** unggah isi folder `frontend/` ke GitHub Pages (termasuk folder `assets/materi/` yang kini berisi empat deck PPT (71 slide) dan folder baru `assets/proposal/`). Hapus folder lama `assets/materi/santun-cerdas/` bila masih ada. Setelah itu buka situs, tekan muat ulang keras (atau pasang ulang PWA) supaya service worker v1.4.2 aktif.
 5. **Isi otomatis (sekali):** Pengaturan harus sudah berisi tanggal kegiatan. Lalu menu Tugas > "Isi tugas otomatis", Agenda > "Isi agenda otomatis", Perlengkapan > "Jadikan tugas". Tugas dan agenda hanyalah usulan awal: periksa lalu tetapkan penanggung jawabnya.
 6. **Sebelum hari-H:** hapus game uji (PIN 474030) dan peserta uji (A-001). Nomor sertifikat asli mulai 002.
-7. **Gladi:** jalankan game dengan 20 lalu 50 HP sungguhan (tiga kali: lobi, mulai, tiga soal). Batas Google Apps Script tidak bisa dibuktikan dari uji lokal.
+7. **Setelah update:** jalankan fungsi `setup` sekali dari editor Apps Script (tombol Jalankan). Ini memperbarui izin Editor Publikasi agar bisa menerbitkan materi (migrasi hanya berjalan lewat `setup`) dan tidak mengubah izin yang sudah Anda sesuaikan sendiri. Lalu buka Siaga hari-H > Checklist > "Isi checklist standar" (sheet Checklist dibuat otomatis saat pertama dipakai).
+8. **Gladi:** jalankan game dengan 20 lalu 50 HP sungguhan (tiga kali: lobi, mulai, tiga soal). Batas Google Apps Script tidak bisa dibuktikan dari uji lokal.
+
+9. **Proposal di aplikasi:** menu Proposal memuat berkas statis `assets/proposal/proposal.json`. Berkas ini ikut terunggah ke situs publik (tanpa NIM/NIDN dan tanpa lampiran soal). Jika tidak ingin proposal dapat dibuka siapa pun yang tahu alamat berkasnya, hapus folder `assets/proposal/` sebelum mengunggah dan menu Proposal akan menampilkan pesan berkas tidak ditemukan.
