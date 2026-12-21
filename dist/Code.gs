@@ -1,11 +1,11 @@
 /**
- * PKM-UNTARA Management System — backend Apps Script, versi 1.4.2
+ * PKM-UNTARA Management System — backend Apps Script, versi 1.4.3
  * Copyright (c) 2026 Fatur Rizky Fahriansyah. All rights reserved.
  * Developed & Designed by Fatur Rizky Fahriansyah (System Designer, Developer & Project Creator).
  * No permission is granted to reproduce, redistribute, commercially exploit, or claim authorship of this project
  * without prior written permission from the copyright holder, except as otherwise permitted by applicable law.
  *
- * FILE HASIL BUILD dari backend/src (31 modul). Jangan diedit langsung;
+ * FILE HASIL BUILD dari backend/src (33 modul). Jangan diedit langsung;
  * ubah file di backend/src lalu jalankan: node scripts/build-gs.js
  */
 
@@ -25,7 +25,7 @@
 var APP = {
   NAME: 'PKM-UNTARA',
   LONG_NAME: 'PKM-UNTARA — Pengabdian Kepada Masyarakat, Universitas Tangerang Raya',
-  VERSION: '1.4.2',
+  VERSION: '1.4.3',
   DEVELOPER: 'Fatur Rizky Fahriansyah',
   COPYRIGHT: 'Copyright (c) 2026 Fatur Rizky Fahriansyah. All rights reserved.',
   TZ: 'Asia/Jakarta'
@@ -399,6 +399,9 @@ var SCHEMA_DEF = {
   Budget: { group: 'Keuangan', desc: 'Anggaran per kategori',
     common: true, scoped: true,
     cols: ['kategori', 'nominal_rencana:number', 'catatan'] },
+  BudgetItems: { group: 'Keuangan', desc: 'Rincian RAB per barang atau jasa (volume x harga satuan), dikelompokkan per kategori anggaran',
+    common: true, scoped: true,
+    cols: ['kategori', 'nama', 'spesifikasi', 'volume:number', 'satuan', 'harga_satuan:number', 'catatan'] },
   Dues: { group: 'Keuangan', desc: 'Kewajiban iuran per anggota',
     common: true, scoped: true,
     cols: ['member_id', 'nominal_kewajiban:number', 'jatuh_tempo', 'catatan'] },
@@ -819,6 +822,18 @@ var Db = (function () {
       t.headers.forEach(function (h, i) { stored[h] = decode(row[i], typeMap(name)[h] || 'string'); });
       t.rows[idx] = stored;
       return clean(stored);
+    },
+
+    /** Kosongkan seluruh isi sheet (kecuali baris judul). Hanya untuk reset data uji; hasilnya tidak bisa dibatalkan. */
+    purge: function (name) {
+      var t = load(name);
+      var n = t.rows.length;
+      var sh = sheet(name);
+      var last = sh.getLastRow();
+      if (last > 1) sh.getRange(2, 1, last - 1, Math.max(t.headers.length, 1)).clearContent();
+      _tableCache[name] = { headers: t.headers, rows: [], rowIndexById: {} };
+      l2Bump(name);
+      return n;
     },
 
     softDelete: function (name, id, actorId) {
@@ -3132,6 +3147,22 @@ defineEntity('anggaran', {
     kategori: { label: 'Kategori', required: true, max: 80, list: true },
     nominal_rencana: { type: 'number', label: 'Nominal rencana (Rp)', required: true, min: 0, list: true },
     catatan: { type: 'longtext', label: 'Catatan' }
+  }
+});
+
+var RAB_KATEGORI = ['A. Konsumsi', 'B. Perlengkapan kegiatan', 'C. Cetak bahan kegiatan', 'D. Teknis dan pendukung', 'E. Dana tak terduga'];
+
+defineEntity('rab', {
+  sheet: 'BudgetItems', modul: 'keuangan', label: 'Rincian RAB', writeLevels: ['K'],
+  readScope: { A: 'all' },
+  fields: {
+    kategori: { type: 'enum', options: RAB_KATEGORI, label: 'Kategori', required: true, list: true },
+    nama: { label: 'Nama kebutuhan', required: true, max: 120, list: true },
+    spesifikasi: { label: 'Spesifikasi', max: 200 },
+    volume: { type: 'number', label: 'Volume', required: true, min: 0, list: true },
+    satuan: { label: 'Satuan', required: true, max: 30, list: true },
+    harga_satuan: { type: 'number', label: 'Harga satuan (Rp)', required: true, min: 0, list: true },
+    catatan: { type: 'longtext', label: 'Catatan (misalnya sumber harga atau nomor nota)' }
   }
 });
 
@@ -6054,5 +6085,168 @@ var Harih = {
     'readiness.check':  { fn: function (c) { return Harih.readiness(c); } }
   };
   Object.keys(A).forEach(function (k) { ACTIONS[k] = A[k]; });
+})();
+
+// ===================================================================== 31_Reset.js
+/*!
+ * PKM-UNTARA Management System — Copyright (c) 2026 Fatur Rizky Fahriansyah. All rights reserved.
+ * Proprietary software, see LICENSE. No reproduction, redistribution, commercial exploitation, or claim of
+ * authorship without prior written permission, except as otherwise permitted by applicable law.
+ */
+/**
+ * 31_Reset.js — Reset data uji coba sebelum hari-H.
+ *
+ * Menghapus PERMANEN data percobaan (peserta, sertifikat, hasil game, jawaban evaluasi) dan mengembalikan
+ * nomor peserta serta nomor sertifikat ke 1. Tidak menyentuh akun, panitia, tugas, keuangan, bank soal, materi,
+ * pengaturan, dan penomoran surat.
+ *
+ * Pengaman: (1) hanya Admin sistem; (2) wajib mengetik kalimat konfirmasi; (3) backup otomatis lebih dulu;
+ * (4) ditolak pada hari pelaksanaan dan sesudahnya; (5) tercatat di log audit.
+ */
+var RESET_PHRASE = 'HAPUS DATA UJI';
+
+var RESET_GROUPS = {
+  peserta:    { label: 'Peserta, registrasi, dan konsumsi', sheets: ['ConsumptionDistributions', 'Participants'], counters: ['peserta'] },
+  sertifikat: { label: 'Sertifikat (peserta dan panitia)', sheets: ['Certificates'], counters: ['sertifikat'] },
+  game:       { label: 'Game dan hasil tes (sesi, pemain, jawaban)', sheets: ['GameAnswers', 'GamePlayers', 'GameSessions'], counters: [] },
+  evaluasi:   { label: 'Jawaban evaluasi', sheets: ['EvaluationResponses'], counters: [] }
+};
+
+var Reset = {
+  /** Jumlah baris yang akan terhapus per kelompok, plus status penguncian. */
+  info: function () {
+    var s = Settings.map();
+    var tgl = s.tanggal_kegiatan || '';
+    var today = Util.todayWib();
+    var terkunci = !!tgl && today >= tgl;
+    var groups = Object.keys(RESET_GROUPS).map(function (k) {
+      var g = RESET_GROUPS[k];
+      var n = 0;
+      g.sheets.forEach(function (sh) { n += Db.all(sh, { includeDeleted: true }).length; });
+      var counters = Db.all('Counters').filter(function (c) { return g.counters.indexOf(c.jenis) !== -1 && (c.nomor_terakhir || 0) > 0; })
+        .map(function (c) { return { jenis: c.jenis, kategori: c.kategori, nomor_terakhir: c.nomor_terakhir }; });
+      return { kode: k, label: g.label, baris: n, counters: counters };
+    });
+    return { groups: groups, tanggal_kegiatan: tgl, terkunci: terkunci, phrase: RESET_PHRASE,
+      alasan_kunci: terkunci ? 'Reset ditolak karena hari pelaksanaan (' + tgl + ') sudah tiba atau lewat.' : '' };
+  },
+
+  run: function (ctx, data) {
+    var info = Reset.info();
+    if (info.terkunci) throw new AppError('FORBIDDEN', info.alasan_kunci);
+    if (String(data.konfirmasi || '').trim().toUpperCase() !== RESET_PHRASE) {
+      throw new AppError('BAD_REQUEST', 'Ketik persis: ' + RESET_PHRASE);
+    }
+    var pilih = Array.isArray(data.kelompok) ? data.kelompok.filter(function (k) { return RESET_GROUPS[k]; }) : [];
+    if (!pilih.length) throw new AppError('BAD_REQUEST', 'Pilih minimal satu kelompok data.');
+    // Sertifikat menunjuk peserta; bila peserta dihapus, sertifikat ikut dihapus agar tidak yatim.
+    if (pilih.indexOf('peserta') !== -1 && pilih.indexOf('sertifikat') === -1) pilih.push('sertifikat');
+
+    var backup = null;
+    if (data.lewati_backup !== true) backup = Jobs.backup();
+
+    var hasil = [];
+    pilih.forEach(function (k) {
+      var g = RESET_GROUPS[k];
+      var n = 0;
+      g.sheets.forEach(function (sh) { n += Db.purge(sh); });
+      var diatur = 0;
+      Db.all('Counters').forEach(function (c) {
+        if (g.counters.indexOf(c.jenis) !== -1 && (c.nomor_terakhir || 0) > 0) {
+          Db.update('Counters', c.id, { nomor_terakhir: 0, updated_at: Util.nowIso() }, ctx.user.id);
+          diatur++;
+        }
+      });
+      hasil.push({ kode: k, label: g.label, dihapus: n, penghitung_diatur_ulang: diatur });
+    });
+    Db.invalidateAll();
+    Audit.log(ctx, 'reset_data_uji', 'Sistem', '', pilih.join(',') + ' | backup: ' + (backup ? backup.name : 'dilewati'));
+    return { hasil: hasil, backup: backup ? backup.name : '' };
+  },
+
+  /** Muat ulang data dari Sheets setelah diedit manual (cache bisa menahan data lama hingga 10 menit). */
+  refresh: function (ctx) {
+    Db.invalidateAll();
+    Audit.log(ctx, 'muat_ulang_cache', 'Sistem', '', 'cache dibersihkan');
+    return { ok: true };
+  }
+};
+
+(function () {
+  ACTIONS['reset.info'] = { perm: ['pengaturan', ['K']], fn: function () { return Reset.info(); } };
+  ACTIONS['reset.run'] = { write: true, perm: ['pengaturan', ['K']], fn: function (c, d) { return Reset.run(c, d); } };
+  ACTIONS['cache.refresh'] = { write: true, perm: ['pengaturan', ['K']], fn: function (c) { return Reset.refresh(c); } };
+})();
+
+// ===================================================================== 32_Rab.js
+/*!
+ * PKM-UNTARA Management System — Copyright (c) 2026 Fatur Rizky Fahriansyah. All rights reserved.
+ * Proprietary software, see LICENSE. No reproduction, redistribution, commercial exploitation, or claim of
+ * authorship without prior written permission, except as otherwise permitted by applicable law.
+ */
+/**
+ * 32_Rab.js — Rincian Anggaran Biaya (RAB) per barang.
+ *
+ * Isi awal diambil dari Tabel 16 proposal (harga estimasi yang wajib diverifikasi dengan nota). Bendahara dapat
+ * mengubah, menambah, dan mencetak RAB. "Sinkronkan" menjumlahkan RAB per kategori ke sheet Budget, yang dipakai
+ * pembanding rencana dan realisasi. Pengeluaran yang belum disetujui Ketua tidak mengurangi saldo resmi.
+ */
+var RAB_PROPOSAL = [
+  ['A. Konsumsi', 'Snack peserta', 'Snack dan minuman, satu kali, untuk peserta', 100, 'porsi', 5000],
+  ['A. Konsumsi', 'Snack panitia, guru, dan tamu', 'Snack dan minuman, satu kali, untuk 29 panitia, guru, dan tamu', 50, 'porsi', 5000],
+  ['B. Perlengkapan kegiatan', 'Pulpen', '3 buah per kelompok x 10 kelompok', 30, 'buah', 3000],
+  ['B. Perlengkapan kegiatan', 'Lakban', 'Untuk memasang poster hasil karya siswa', 1, 'buah', 15000],
+  ['B. Perlengkapan kegiatan', 'Spanduk kegiatan', 'Ukuran sekitar 3 x 1 meter', 1, 'buah', 100000],
+  ['C. Cetak bahan kegiatan', 'Cetak berwarna', 'Kartu kasus, kartu Hoaks atau Fakta, kartu H/K/B (A4)', 30, 'lembar', 2000],
+  ['C. Cetak bahan kegiatan', 'Cetak hitam putih', 'Lembar kerja, kertas poster, kartu ikrar, nomor kelompok, soal cadangan (A4)', 150, 'lembar', 500],
+  ['D. Teknis dan pendukung', 'Paket data cadangan', 'Hotspot bila internet sekolah bermasalah', 1, 'paket', 100000],
+  ['D. Teknis dan pendukung', 'Perlengkapan teknis cadangan', 'Baterai mikrofon, kabel, adaptor', 1, 'paket', 50000],
+  ['D. Teknis dan pendukung', 'Kotak P3K dan isinya', 'Obat ringan dan perlengkapan dasar', 1, 'paket', 100000],
+  ['D. Teknis dan pendukung', 'Hadiah game cerdas cermat', 'Hadiah sederhana untuk pemenang game', 10, 'buah', 20000],
+  ['D. Teknis dan pendukung', 'Plakat kenang-kenangan', 'Cendera mata untuk SMKS Gyokai Kompeten Indonesia', 1, 'buah', 100000],
+  ['D. Teknis dan pendukung', 'Transportasi koordinasi', 'Kunjungan ke sekolah untuk wawancara, izin, dan uji coba', 1, 'paket', 150000],
+  ['E. Dana tak terduga', 'Dana tak terduga', '10 persen dari jumlah A sampai D pada proposal', 1, 'paket', 179000]
+];
+
+var Rab = {
+  items: function () { return Db.all('BudgetItems'); },
+
+  /** Jumlah per kategori dan total. */
+  summary: function () {
+    var per = {}; var total = 0;
+    Rab.items().forEach(function (r) {
+      var j = (Number(r.volume) || 0) * (Number(r.harga_satuan) || 0);
+      per[r.kategori] = (per[r.kategori] || 0) + j; total += j;
+    });
+    return { perKategori: per, total: total };
+  },
+
+  /** Isi RAB dari proposal. Hanya bila RAB masih kosong, supaya data yang sudah dikerjakan Bendahara tidak tertimpa. */
+  importProposal: function (ctx) {
+    if (Rab.items().length) throw new AppError('CONFLICT', 'RAB sudah berisi. Hapus barisnya dulu bila ingin mengisi ulang dari proposal.');
+    RAB_PROPOSAL.forEach(function (x) {
+      Db.insert('BudgetItems', { kategori: x[0], nama: x[1], spesifikasi: x[2], volume: x[3], satuan: x[4], harga_satuan: x[5], catatan: 'Estimasi proposal Tabel 16; verifikasi dengan nota.' }, ctx.user.id);
+    });
+    Audit.log(ctx, 'rab_isi_proposal', 'BudgetItems', '', RAB_PROPOSAL.length + ' butir');
+    return Rab.sync(ctx);
+  },
+
+  /** Samakan nominal rencana per kategori di sheet Budget dengan jumlah RAB. Kategori Budget yang belum ada dibuat. */
+  sync: function (ctx) {
+    var sm = Rab.summary();
+    var made = 0; var updated = 0;
+    Object.keys(sm.perKategori).forEach(function (k) {
+      var b = Db.first('Budget', function (r) { return r.kategori === k; });
+      if (!b) { Db.insert('Budget', { kategori: k, nominal_rencana: sm.perKategori[k], catatan: 'Dari RAB' }, ctx.user.id); made++; }
+      else if (Number(b.nominal_rencana) !== sm.perKategori[k]) { Db.update('Budget', b.id, { nominal_rencana: sm.perKategori[k] }, ctx.user.id); updated++; }
+    });
+    Audit.log(ctx, 'rab_sinkron', 'Budget', '', 'dibuat ' + made + ', diubah ' + updated + ', total ' + sm.total);
+    return { dibuat: made, diubah: updated, total: sm.total, perKategori: sm.perKategori };
+  }
+};
+
+(function () {
+  ACTIONS['rab.import'] = { write: true, perm: ['keuangan', ['K']], fn: function (c) { return Rab.importProposal(c); } };
+  ACTIONS['rab.sync'] = { write: true, perm: ['keuangan', ['K']], fn: function (c) { return Rab.sync(c); } };
 })();
 

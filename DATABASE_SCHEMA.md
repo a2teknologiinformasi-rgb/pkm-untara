@@ -2,7 +2,7 @@
 
 Dibuat otomatis dari `backend/src/02_Schema.js` dengan `node scripts/gen-schema-doc.js`. Jangan diedit manual.
 
-Satu spreadsheet utama berisi **41 sheet data** + 1 sheet uji (`_PocLog`, boleh dihapus setelah PoC). Spreadsheet dibuat oleh `setup()` di akun Google proyek dan **tidak dibagikan** ke siapa pun.
+Satu spreadsheet utama berisi **42 sheet data** + 1 sheet uji (`_PocLog`, boleh dihapus setelah PoC). Spreadsheet dibuat oleh `setup()` di akun Google proyek dan **tidak dibagikan** ke siapa pun.
 
 ## Aturan umum
 
@@ -42,25 +42,26 @@ Satu spreadsheet utama berisi **41 sheet data** + 1 sheet uji (`_PocLog`, boleh 
 | 21 | `ConsumptionDistributions` | Operasional | ya | ya | Catatan penerimaan konsumsi; unik per (item_id, penerima_id) |
 | 22 | `Inventory` | Operasional | ya | ya | Inventaris perlengkapan milik dan pinjaman |
 | 23 | `Budget` | Keuangan | ya | ya | Anggaran per kategori |
-| 24 | `Dues` | Keuangan | ya | ya | Kewajiban iuran per anggota |
-| 25 | `DuesPayments` | Keuangan | ya | ya | Pembayaran iuran (mendukung bertahap) |
-| 26 | `Income` | Keuangan | ya | ya | Pemasukan selain iuran |
-| 27 | `Expenses` | Keuangan | ya | ya | Pengeluaran: status pengajuan dan status pembayaran terpisah |
-| 28 | `ExpenseApprovals` | Keuangan | ya | - | Riwayat keputusan persetujuan pengeluaran |
-| 29 | `Checklist` | Operasional | ya | ya | Checklist hari-H per divisi (H-1, pagi, saat acara, setelah acara) |
-| 30 | `Materials` | Edukasi | ya | ya | Materi edukasi |
-| 31 | `Questions` | Edukasi | ya | ya | Bank soal (latihan, pre-test, post-test) |
-| 32 | `GameSessions` | Edukasi | ya | ya | Sesi game kuis (live/mandiri): PIN, bank soal, status, juara |
-| 33 | `GamePlayers` | Edukasi | ya | ya | Pemain dan skor akhir per sesi game (disimpan saat game diakhiri) |
-| 34 | `GameAnswers` | Edukasi | ya | ya | Jawaban pemain per soal (pilihan, benar, poin, waktu jawab) |
-| 35 | `Media` | Media | ya | ya | Foto/video dokumentasi dengan status izin publikasi |
-| 36 | `EvaluationForms` | Evaluasi | ya | ya | Formulir evaluasi peserta dan panitia |
-| 37 | `EvaluationResponses` | Evaluasi | ya | ya | Jawaban evaluasi (online, kertas, kios) |
-| 38 | `Certificates` | Hasil | ya | ya | Sertifikat: nomor unik, hash kode verifikasi, status |
-| 39 | `Reports` | Hasil | ya | ya | Laporan dengan alur persetujuan dan versi |
-| 40 | `MessageQueue` | Sistem | - | - | Log/antrean pesan WhatsApp. Isi OTP tidak pernah disimpan |
-| 41 | `AuditLogs` | Sistem | - | - | Jejak aktivitas penting |
-| 42 | `_PocLog` | Uji | - | - | Catatan uji baca/tulis PoC |
+| 24 | `BudgetItems` | Keuangan | ya | ya | Rincian RAB per barang atau jasa (volume x harga satuan), dikelompokkan per kategori anggaran |
+| 25 | `Dues` | Keuangan | ya | ya | Kewajiban iuran per anggota |
+| 26 | `DuesPayments` | Keuangan | ya | ya | Pembayaran iuran (mendukung bertahap) |
+| 27 | `Income` | Keuangan | ya | ya | Pemasukan selain iuran |
+| 28 | `Expenses` | Keuangan | ya | ya | Pengeluaran: status pengajuan dan status pembayaran terpisah |
+| 29 | `ExpenseApprovals` | Keuangan | ya | - | Riwayat keputusan persetujuan pengeluaran |
+| 30 | `Checklist` | Operasional | ya | ya | Checklist hari-H per divisi (H-1, pagi, saat acara, setelah acara) |
+| 31 | `Materials` | Edukasi | ya | ya | Materi edukasi |
+| 32 | `Questions` | Edukasi | ya | ya | Bank soal (latihan, pre-test, post-test) |
+| 33 | `GameSessions` | Edukasi | ya | ya | Sesi game kuis (live/mandiri): PIN, bank soal, status, juara |
+| 34 | `GamePlayers` | Edukasi | ya | ya | Pemain dan skor akhir per sesi game (disimpan saat game diakhiri) |
+| 35 | `GameAnswers` | Edukasi | ya | ya | Jawaban pemain per soal (pilihan, benar, poin, waktu jawab) |
+| 36 | `Media` | Media | ya | ya | Foto/video dokumentasi dengan status izin publikasi |
+| 37 | `EvaluationForms` | Evaluasi | ya | ya | Formulir evaluasi peserta dan panitia |
+| 38 | `EvaluationResponses` | Evaluasi | ya | ya | Jawaban evaluasi (online, kertas, kios) |
+| 39 | `Certificates` | Hasil | ya | ya | Sertifikat: nomor unik, hash kode verifikasi, status |
+| 40 | `Reports` | Hasil | ya | ya | Laporan dengan alur persetujuan dan versi |
+| 41 | `MessageQueue` | Sistem | - | - | Log/antrean pesan WhatsApp. Isi OTP tidak pernah disimpan |
+| 42 | `AuditLogs` | Sistem | - | - | Jejak aktivitas penting |
+| 43 | `_PocLog` | Uji | - | - | Catatan uji baca/tulis PoC |
 
 ## Kolom per sheet
 
@@ -531,6 +532,27 @@ Anggaran per kategori.
 | `kegiatan_id` | string |
 | `kategori` | string |
 | `nominal_rencana` | number |
+| `catatan` | string |
+| `created_at` | string |
+| `created_by` | string |
+| `updated_at` | string |
+| `updated_by` | string |
+| `deleted_at` | string |
+
+### BudgetItems
+
+Rincian RAB per barang atau jasa (volume x harga satuan), dikelompokkan per kategori anggaran.
+
+| Kolom | Tipe |
+| --- | --- |
+| `id` | string |
+| `kegiatan_id` | string |
+| `kategori` | string |
+| `nama` | string |
+| `spesifikasi` | string |
+| `volume` | number |
+| `satuan` | string |
+| `harga_satuan` | number |
 | `catatan` | string |
 | `created_at` | string |
 | `created_by` | string |

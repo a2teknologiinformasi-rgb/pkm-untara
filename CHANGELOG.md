@@ -3,6 +3,15 @@
 PKM-UNTARA Management System — Copyright (c) 2026 Fatur Rizky Fahriansyah. All rights reserved.
 Seluruh versi di bawah dirancang dan dikembangkan oleh **Fatur Rizky Fahriansyah** (System Designer, Developer & Project Creator).
 
+## 1.4.3 — 22 Desember 2026 (reset data uji, RAB, pre/post-test)
+
+- **Reset data uji** (Pengaturan > Data uji coba, khusus Admin): menghapus peserta, sertifikat, game, dan evaluasi percobaan, mengembalikan nomor peserta dan sertifikat ke 1, membuat backup otomatis lebih dulu, wajib mengetik "HAPUS DATA UJI", dan terkunci mulai tanggal pelaksanaan. Penyebab nomor tidak kembali: penghitung disimpan di sheet Counters, bukan di tabel peserta.
+- **Muat ulang data dari Sheets** untuk kasus Sheet diedit langsung (aplikasi menyimpan salinan sampai 10 menit).
+- **RAB per barang** (Keuangan > RAB): 14 butir dari proposal Tabel 16 (estimasi), bisa diubah, dicetak, dan disinkronkan ke Anggaran per kategori.
+- **Registrasi:** tombol "Kosongkan daftar di perangkat ini".
+- **Game:** pilihan jenis Cerdas cermat / Pre-test / Post-test dan cara masuk (nama atau nomor peserta); tombol mengisi 12 soal pre/post-test dari proposal.
+- Backend: sheet baru BudgetItems (43 sheet), jalankan `setup` sekali setelah memperbarui kode.
+
 ## 1.4.2 — 19 Desember 2026 (lampiran, struktur, PPT, proposal)
 
 - **Tanda tangan lampiran** hanya tim pelaksana: Ketua Pelaksana + koordinator divisi terkait (Rundown: Acara; Perlengkapan: Operasional dan Perlengkapan; Pengeluaran: Bendahara; surat dan laporan: Sekretaris). Daftar internal (tugas, agenda, susunan panitia, kerangka laporan) tanpa tanda tangan. Nama yang belum diisi di sistem dibiarkan titik-titik. Tanpa Kaprodi/dosen.

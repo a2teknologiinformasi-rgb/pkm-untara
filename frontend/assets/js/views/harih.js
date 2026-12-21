@@ -46,7 +46,9 @@ export async function registrasi(main, ctx) {
       <div id="hasil" class="mt-8"></div>
     </form>` : '<div class="alert warn">Anda belum diberi peran Petugas Registrasi. Minta Admin menambahkannya di menu Pengguna → Tugas Hari-H.</div>'}
     <section class="card"><div class="row"><h2>Antrean & terakhir di perangkat ini</h2></div>
-      <div class="btn-row mb-0"><button class="btn secondary small" id="sync">Kirim antrean sekarang</button></div>
+      <div class="btn-row mb-0"><button class="btn secondary small" id="sync">Kirim antrean sekarang</button>
+        <button class="btn ghost small" id="clear-dev">Kosongkan daftar di perangkat ini</button></div>
+      <p class="small muted mb-0 mt-8">Tombol kedua hanya menghapus daftar yang tersimpan di HP ini (antrean dan riwayat terakhir). Data peserta di server tidak berubah.</p>
       <ul class="list" id="recent"></ul></section>`;
 
   const netEl = $('#net', main);
@@ -81,6 +83,14 @@ export async function registrasi(main, ctx) {
     meja = b.dataset.meja; localStorage.setItem('pkm.meja', meja);
     $$('[data-meja]', main).forEach((x) => x.classList.toggle('on', x === b));
   }));
+  $('#clear-dev', main).addEventListener('click', async () => {
+    const n = queue().length;
+    if (!(await confirmDialog('Kosongkan daftar di perangkat ini?', n ? `Ada ${n} data yang belum terkirim ke server. Data itu akan HILANG bila dikosongkan. Tekan "Kirim antrean sekarang" dulu bila masih online.` : 'Daftar terakhir dan cache peserta di HP ini akan dihapus. Data di server tidak berubah.', 'Kosongkan', true))) return;
+    ['pkm.regQueue', 'pkm.pesertaCache', 'pkm.regRecent', 'pkm.regLast'].forEach((k) => { try { localStorage.removeItem(k); } catch { /* abaikan */ } });
+    last = {};
+    renderRecent(); refreshCount();
+    toast('Daftar di perangkat ini dikosongkan.', 'ok');
+  });
   $('#sync', main).addEventListener('click', async () => { const r = await flush(); applyResults(r); toast(r.length ? r.length + ' data terkirim.' : (navigator.onLine ? 'Antrean kosong.' : 'Masih offline.')); renderRecent(); refreshCount(); });
   $('#recent', main).addEventListener('click', (e) => { const b = e.target.closest('[data-drop]'); if (b) { removeFromQueue(b.dataset.drop); renderRecent(); } });
 

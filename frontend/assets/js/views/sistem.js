@@ -247,7 +247,12 @@ export async function pengaturan(main, ctx) {
       <p class="small muted">Backup otomatis berjalan setiap hari pukul 01.00 WIB (14 salinan terakhir disimpan di folder Backup). Ringkasan WhatsApp otomatis pukul 07.00 WIB bila diaktifkan.</p>
       <div class="btn-row mb-0"><button class="btn secondary" type="button" id="bk-now">Backup sekarang</button>
         <button class="btn secondary" type="button" id="dg-now">Kirim ringkasan WhatsApp sekarang</button></div>
-      <p class="small muted mt-8 mb-0" id="mt-out"></p></div>` : ''}
+      <p class="small muted mt-8 mb-0" id="mt-out"></p></div>
+    <div class="card"><h2>Data uji coba</h2>
+      <p class="small muted">Dipakai setelah latihan registrasi, game, atau sertifikat, supaya nomor peserta dan nomor sertifikat mulai dari 1 lagi di hari-H. Nomor tidak kembali sendiri walau barisnya dihapus di Google Sheets, karena penghitungnya disimpan terpisah. Akun, panitia, tugas, keuangan, bank soal, materi, dan pengaturan tidak ikut terhapus. Terkunci mulai tanggal pelaksanaan.</p>
+      <div class="btn-row mb-0"><button class="btn secondary" type="button" id="reset-open">Reset data uji…</button>
+        <button class="btn ghost" type="button" id="cache-refresh">Muat ulang data dari Sheets</button></div>
+      <p class="small muted mt-8 mb-0">"Muat ulang" dipakai bila Anda mengedit Google Sheets langsung dan aplikasi masih menampilkan data lama (aplikasi menyimpan salinan sampai 10 menit).</p></div>` : ''}
     <div class="card"><h2>Informasi teknis</h2>
       <dl class="kv"><dt>Versi</dt><dd>${esc(s.version)}</dd><dt>Iterasi hash</dt><dd>${esc(s.pbkdf2Iterations)}</dd><dt>URL API</dt><dd class="mono">${esc(apiUrl())}</dd></dl>
       <p class="mt-16 mb-0"><button class="btn secondary small" id="chg-api" type="button">Ganti URL API di perangkat ini</button></p>
@@ -272,6 +277,38 @@ export async function pengaturan(main, ctx) {
     } catch (err) { toast(errorText(err), 'err'); }
     done();
   });
+  if (canEdit) {
+    $('#cache-refresh').addEventListener('click', async (e) => {
+      const done = busy(e.target, 'Memuat…');
+      try { await api('cache.refresh'); toast('Data dimuat ulang dari Sheets.', 'ok'); } catch (err) { toast(errorText(err), 'err'); }
+      done();
+    });
+    $('#reset-open').addEventListener('click', async () => {
+      let info;
+      try { info = await api('reset.info'); } catch (err) { return toast(errorText(err), 'err'); }
+      if (info.terkunci) return toast(info.alasan_kunci, 'err');
+      const d = openDialog(`<h2>Reset data uji</h2>
+        <div class="alert warn small">Penghapusan PERMANEN dan tidak bisa dibatalkan dari aplikasi. Backup Google Sheets dibuat otomatis sebelum menghapus.</div>
+        <form id="rs"><p class="small">Pilih data uji yang dihapus:</p>
+          ${info.groups.map((g) => `<label class="check"><input type="checkbox" name="g" value="${esc(g.kode)}" ${g.baris || g.counters.length ? 'checked' : ''}> ${esc(g.label)} <span class="muted small">(${g.baris} baris${g.counters.length ? ', nomor terakhir ' + g.counters.map((c) => esc((c.kategori ? c.kategori + ' ' : '') + c.nomor_terakhir)).join(', ') : ''})</span></label>`).join('')}
+          <p class="small muted">Memilih peserta otomatis menghapus sertifikat juga, karena sertifikat menunjuk peserta.</p>
+          <div class="field"><label for="rs-k">Ketik <strong>${esc(info.phrase)}</strong> untuk melanjutkan</label><input id="rs-k" autocomplete="off" autocapitalize="characters" required></div>
+          <div class="btn-row"><button class="btn danger" type="submit">Hapus data uji</button><button class="btn ghost" type="button" data-close>Batal</button></div></form>`);
+      $('[data-close]', d).addEventListener('click', () => d.close());
+      $('#rs', d).addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const kelompok = $$('input[name=g]:checked', d).map((x) => x.value);
+        if (!kelompok.length) return toast('Pilih minimal satu data.', 'err');
+        const done = busy(e.submitter, 'Menghapus…');
+        try {
+          const r = await api('reset.run', { kelompok, konfirmasi: $('#rs-k', d).value }, { timeoutMs: 120000 });
+          d.close();
+          $('#mt-out').textContent = 'Selesai: ' + r.hasil.map((h) => `${h.label}: ${h.dihapus} baris dihapus`).join('; ') + (r.backup ? `. Backup: ${r.backup}.` : '.');
+          toast('Data uji dihapus. Nomor mulai dari 1 lagi.', 'ok');
+        } catch (err) { toast(errorText(err), 'err'); done(); }
+      });
+    });
+  }
   $('#sf').addEventListener('submit', async (e) => {
     e.preventDefault();
     const values = {};

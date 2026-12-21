@@ -9,6 +9,7 @@
  */
 import { api } from '../api.js';
 import { esc, $, $$, toast, busy, openDialog, confirmDialog, errorText, tabs, dateTime, badge } from '../ui.js';
+import { SOAL_PROPOSAL, BANK_PRE_POST } from './soal-proposal.js';
 import { qrMatrix } from '../../vendor/qrcode.js';
 import { optionTiles, playUrl, boardList, podium, wClass, liveBoard, snapBoard, playBoard, confetti } from '../game-ui.js';
 
@@ -38,17 +39,23 @@ async function gameTab(box, ctx) {
   box.innerHTML = `
     <section class="card"><h2>Buat game baru</h2>
       ${bankNames.length ? `<form id="gf">
+        <div class="field"><label for="g-p">Jenis game</label><select id="g-p"><option value="cerdas">Cerdas cermat (Live, pemain cukup nama)</option><option value="pre">Pre-test (Mandiri, pemain pakai nomor peserta)</option><option value="post">Post-test (Mandiri, pemain pakai nomor peserta)</option><option value="lain">Lainnya (atur sendiri)</option></select>
+          <div class="hint">Pre-test dan Post-test memakai nomor peserta (contoh A-012) supaya nilainya terhubung ke peserta. Nomor didapat dari registrasi hari-H.</div></div>
         <div class="field"><label for="g-j">Judul game</label><input id="g-j" maxlength="100" placeholder="Contoh: Cerdas Cermat Kebangsaan"></div>
         <div class="grid two">
           <div class="field"><label for="g-b">Bank soal</label><select id="g-b">${bankNames.length > 1 ? `<option value="*">Semua bank (${soal.length} soal)</option>` : ''}${bankNames.map((b) => `<option value="${esc(b)}">${esc(b)} (${banks[b]} soal)</option>`).join('')}</select><div class="hint" id="g-bh"></div></div>
           <div class="field"><label for="g-m">Mode</label><select id="g-m"><option value="live">Live: semua bersamaan, dipandu MC</option><option value="mandiri">Mandiri: kerjakan sendiri-sendiri</option></select></div>
           <div class="field"><label for="g-d">Waktu per soal</label><select id="g-d">${[10, 15, 20, 30, 45, 60].map((d) => `<option ${d === 20 ? 'selected' : ''} value="${d}">${d} detik</option>`).join('')}</select></div>
           <div class="field"><label for="g-n">Jumlah soal maksimal</label><input id="g-n" type="number" min="1" max="50" value="10" inputmode="numeric"><div class="hint">Bila bank punya lebih sedikit soal, yang dipakai sebanyak soal yang ada.</div></div>
+          <div class="field"><label for="g-i">Peserta masuk dengan</label><select id="g-i"><option value="bebas">Nama panggilan saja</option><option value="nomor">Nomor peserta (nilai tersambung ke peserta)</option></select></div>
           <div class="field"><label class="check"><input type="checkbox" id="g-a" checked> Acak urutan soal</label></div>
         </div>
         <button class="btn" type="submit">Buat game & buka layar</button></form>`
         : '<div class="alert info">Belum ada soal. Tambahkan di menu <a href="#/materi">Materi & kuis → Bank soal</a> (semua jenis bank soal bisa dipakai untuk game).</div>'}
     </section>
+    <section class="card"><h2>Soal pre-test dan post-test</h2>
+      <p class="small muted">${banks[BANK_PRE_POST] ? `Bank "${esc(BANK_PRE_POST)}" sudah ada (${banks[BANK_PRE_POST]} soal). Pre-test dan Post-test memakai bank yang sama.` : 'Isi 12 soal dari Proposal (Lampiran 2 bagian D) ke bank soal. Pemateri wajib mencocokkan soal nomor 9, 10, dan 12 dengan teks resmi UUD 1945 sebelum dipakai.'}</p>
+      ${banks[BANK_PRE_POST] ? '' : '<button class="btn secondary" type="button" id="seed-soal">Isi 12 soal dari proposal</button>'}</section>
     <section class="card"><h2>Riwayat game</h2><ul class="list" id="gl">${sessions.map((s) => `<li class="list-item" data-id="${esc(s.id)}">
       <div class="row"><span class="title">${esc(s.judul)}</span>${badge(s.status === 'selesai' ? 'Selesai' : s.status === 'lobby' ? 'Menunggu pemain' : 'Berjalan')}</div>
       <div class="meta">PIN ${esc(s.pin)} · ${s.mode === 'live' ? 'Live' : 'Mandiri'} · ${esc(s.bank)} · ${s.jumlah_soal} soal${s.jumlah_pemain ? ' · ' + s.jumlah_pemain + ' pemain' : ''} · ${esc(dateTime(s.created_at))}</div>
@@ -60,15 +67,40 @@ async function gameTab(box, ctx) {
     $('#g-bh', box).innerHTML = n ? `<span class="warn-t">${n} soal berjenis Latihan: soal dan kuncinya terlihat publik di halaman Kuis & permainan. Untuk game berhadiah, pakai jenis Pre-test/Post-test.</span>` : (b === '*' ? 'Semua soal dari semua bank dicampur, lalu diacak.' : 'Soal bank ini tidak tampil di latihan publik.');
   };
   if (f) { bankHint(); $('#g-b', box).addEventListener('change', bankHint); }
+  if (f) {
+    const preset = () => {
+      const p = $('#g-p', box).value; if (p === 'lain') return;
+      const pre = p === 'pre' || p === 'post';
+      $('#g-m', box).value = pre ? 'mandiri' : 'live';
+      $('#g-i', box).value = pre ? 'nomor' : 'bebas';
+      $('#g-d', box).value = pre ? '30' : '20';
+      $('#g-n', box).value = pre ? '12' : '10';
+      if (!$('#g-j', box).value || /^(Pre-test|Post-test|Cerdas cermat)/.test($('#g-j', box).value)) $('#g-j', box).value = p === 'pre' ? 'Pre-test' : p === 'post' ? 'Post-test' : p === 'cerdas' ? 'Cerdas cermat' : '';
+      if (pre && banks[BANK_PRE_POST]) $('#g-b', box).value = BANK_PRE_POST;
+      bankHint();
+    };
+    $('#g-p', box).addEventListener('change', preset);
+    $('#g-p', box).value = 'cerdas'; preset();
+  }
   if (f) f.addEventListener('submit', async (e) => {
     e.preventDefault();
     const done = busy(e.submitter, 'Membuat…');
     try {
-      const r = await api('game.create', { judul: $('#g-j', box).value, bank: $('#g-b', box).value, mode: $('#g-m', box).value, durasi: $('#g-d', box).value, maks: $('#g-n', box).value, identitas: 'bebas', acak: $('#g-a', box).checked });
+      const r = await api('game.create', { judul: $('#g-j', box).value, bank: $('#g-b', box).value, mode: $('#g-m', box).value, durasi: $('#g-d', box).value, maks: $('#g-n', box).value, identitas: $('#g-i', box).value, acak: $('#g-a', box).checked });
       if (r.peringatan) toast(r.peringatan, 'warn');
       openHost(r.st.id, pub.url_situs, () => gameTab(box, ctx));
     } catch (err) { toast(errorText(err), 'err'); }
     done();
+  });
+  const seed = $('#seed-soal', box);
+  if (seed) seed.addEventListener('click', async () => {
+    if (!(await confirmDialog('Isi 12 soal dari proposal?', 'Soal ditambahkan ke bank "' + BANK_PRE_POST + '" (jenis Pre-test, tidak tampil di situs publik).'))) return;
+    const done = busy(seed, 'Mengisi…');
+    try {
+      for (let i = 0; i < SOAL_PROPOSAL.length; i++) { seed.textContent = `Mengisi ${i + 1}/12…`; await api('crud.save', { entity: 'soal', record: SOAL_PROPOSAL[i] }); }
+      toast('12 soal terisi.', 'ok');
+      gameTab(box, ctx);
+    } catch (err) { toast(errorText(err) + ' Cek bank soal sebelum mengulang agar tidak ganda.', 'err'); done(); }
   });
   $('#gl', box).addEventListener('click', (e) => {
     const li = e.target.closest('[data-id]');

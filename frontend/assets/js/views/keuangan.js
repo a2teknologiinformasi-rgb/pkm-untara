@@ -16,7 +16,7 @@ export async function keuangan(main, ctx) {
   const full = ctx.can('keuangan', ['K', 'L']);
   const manage = ctx.can('keuangan', ['K']);
   const list = full
-    ? [{ id: 'ringkasan', label: 'Ringkasan' }, { id: 'pengeluaran', label: 'Pengeluaran' }, { id: 'iuran', label: 'Iuran' }, { id: 'bayar', label: 'Pembayaran iuran' }, { id: 'pemasukan', label: 'Pemasukan lain' }, { id: 'anggaran', label: 'Anggaran' }]
+    ? [{ id: 'ringkasan', label: 'Ringkasan' }, { id: 'pengeluaran', label: 'Pengeluaran' }, { id: 'iuran', label: 'Iuran' }, { id: 'bayar', label: 'Pembayaran iuran' }, { id: 'pemasukan', label: 'Pemasukan lain' }, { id: 'rab', label: 'RAB' }, { id: 'anggaran', label: 'Anggaran' }]
     : [{ id: 'saya', label: 'Iuran saya' }, { id: 'pengeluaran', label: 'Pengajuan saya' }];
   let active = sessionStorage.getItem('pkm.tabKeu');
   if (!list.some((t) => t.id === active)) active = list[0].id;
@@ -135,6 +135,39 @@ const TABS = {
   async pemasukan(box) {
     await crudPage(box, { entity: 'pemasukan', title: 'Pemasukan lain', folder: 'keuangan', filters: ['akun_kas'],
       actions: [{ label: 'Lihat bukti', show: (r) => !!r.bukti_file_id, run: (row) => viewFile(row.bukti_file_id) }] });
+  },
+
+  async rab(box, ctx, manage) {
+    const jumlah = (r) => (Number(r.volume) || 0) * (Number(r.harga_satuan) || 0);
+    const ringkas = (el, rows) => {
+      const per = {}; let total = 0;
+      rows.slice().sort((x, y) => String(x.kategori).localeCompare(String(y.kategori))).forEach((r) => { per[r.kategori] = (per[r.kategori] || 0) + jumlah(r); total += jumlah(r); });
+      el.innerHTML = rows.length ? `<div class="card"><h2>Ringkasan RAB</h2><div class="table-wrap"><table class="data"><tbody>
+        ${Object.keys(per).map((k) => `<tr><td>${esc(k)}</td><td class="nw">${esc(money(per[k]))}</td></tr>`).join('')}
+        <tr><td><strong>Total RAB</strong></td><td class="nw"><strong>${esc(money(total))}</strong></td></tr></tbody></table></div>
+        <p class="small muted mb-0">Tekan "Sinkronkan ke Anggaran" setelah mengubah RAB supaya perbandingan rencana dan realisasi di Ringkasan ikut berubah. Dana tak terduga tidak dihitung ulang otomatis.</p></div>`
+        : '<div class="alert info">RAB masih kosong. Tekan "Isi dari proposal" untuk mengisi 14 butir dari proposal (total sesuai proposal), lalu sesuaikan harganya.</div>';
+    };
+    await crudPage(box, {
+      entity: 'rab', title: 'RAB (rincian anggaran biaya)', titleField: 'nama', filters: ['kategori'],
+      desc: 'Rincian tiap barang: volume x harga satuan. Harga masih estimasi dari proposal, perbarui dengan harga dan nota sebenarnya.',
+      sub: (r) => `<div class="meta">${esc(r.spesifikasi || '')}</div><div class="meta"><strong>${esc(money(jumlah(r)))}</strong> (${esc(String(r.volume))} ${esc(r.satuan || '')} x ${esc(money(r.harga_satuan))})</div>`,
+      table: { doc: 'Rencana Anggaran Biaya (RAB)', ttd: { peran: 'bendahara' }, default: 'tabel', group: (r) => r.kategori, cols: [
+        { h: 'No', cls: 'c', v: (r, no) => String(no) },
+        { h: 'Kebutuhan', v: (r) => r.nama },
+        { h: 'Spesifikasi', v: (r) => r.spesifikasi || '-' },
+        { h: 'Vol.', cls: 'c', v: (r) => String(r.volume) },
+        { h: 'Satuan', v: (r) => r.satuan || '' },
+        { h: 'Harga satuan', cls: 'nw', v: (r) => money(r.harga_satuan) },
+        { h: 'Jumlah', cls: 'nw', v: (r) => money(jumlah(r)) }
+      ] },
+      before: async (el, rows) => ringkas(el, rows),
+      onReload: (rows) => { const el = box.querySelector('#before'); if (el) ringkas(el, rows); },
+      toolbar: () => (manage ? [
+        { label: 'Isi dari proposal', run: async (reload) => { if (!await confirmDialog('Isi RAB dari proposal?', 'Hanya bisa bila RAB masih kosong. Harga adalah estimasi proposal.')) return; try { await api('rab.import'); toast('RAB terisi dari proposal.', 'ok'); await reload(); } catch (e) { toast(errorText(e), 'err'); } } },
+        { label: 'Sinkronkan ke Anggaran', run: async () => { try { const r = await api('rab.sync'); toast('Anggaran diperbarui: ' + r.dibuat + ' dibuat, ' + r.diubah + ' diubah. Total ' + money(r.total), 'ok'); } catch (e) { toast(errorText(e), 'err'); } } }
+      ] : [])
+    });
   },
 
   async anggaran(box) {

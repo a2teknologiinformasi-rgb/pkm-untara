@@ -63,6 +63,7 @@ function createEnv(options = {}) {
       this.sheet.book.writes++;
       return this;
     }
+    clearContent() { for (let i = 0; i < this.nr; i++) { const row = this.sheet.data[this.r - 1 + i]; if (row) for (let j = 0; j < this.nc; j++) row[this.c - 1 + j] = ''; } this.sheet.book.writes++; return this; }
     setNumberFormat() { return this; }
     setFontWeight() { return this; }
   }

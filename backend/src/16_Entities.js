@@ -214,6 +214,22 @@ defineEntity('anggaran', {
   }
 });
 
+var RAB_KATEGORI = ['A. Konsumsi', 'B. Perlengkapan kegiatan', 'C. Cetak bahan kegiatan', 'D. Teknis dan pendukung', 'E. Dana tak terduga'];
+
+defineEntity('rab', {
+  sheet: 'BudgetItems', modul: 'keuangan', label: 'Rincian RAB', writeLevels: ['K'],
+  readScope: { A: 'all' },
+  fields: {
+    kategori: { type: 'enum', options: RAB_KATEGORI, label: 'Kategori', required: true, list: true },
+    nama: { label: 'Nama kebutuhan', required: true, max: 120, list: true },
+    spesifikasi: { label: 'Spesifikasi', max: 200 },
+    volume: { type: 'number', label: 'Volume', required: true, min: 0, list: true },
+    satuan: { label: 'Satuan', required: true, max: 30, list: true },
+    harga_satuan: { type: 'number', label: 'Harga satuan (Rp)', required: true, min: 0, list: true },
+    catatan: { type: 'longtext', label: 'Catatan (misalnya sumber harga atau nomor nota)' }
+  }
+});
+
 defineEntity('pemasukan', {
   sheet: 'Income', modul: 'keuangan', label: 'Pemasukan lain', writeLevels: ['K'],
   fields: {

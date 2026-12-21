@@ -29,13 +29,13 @@ const l = ok(call('auth.login', { phone: '081100000001', password: adminTemp }))
 ok(call('auth.changePassword', { oldPassword: adminTemp, newPassword: 'KetuaKuat#2027' }, l.token));
 const A = l.token;
 
-test('Identitas baru: nama sistem PKM-UNTARA, versi 1.4.2, kelas 3A2 tetap sebagai pelaksana', () => {
+test('Identitas baru: nama sistem PKM-UNTARA, versi 1.4.3, kelas 3A2 tetap sebagai pelaksana', () => {
   const pub = ok(call('settings.public', {}));
   const s = pub.settings || pub;
   eq(s.nama_sistem, 'PKM-UNTARA');
   eq(s.kelas, '3A2', 'kelas tetap');
   assert(/3A2/.test(s.penyelenggara), 'penyelenggara tetap menyebut kelas 3A2');
-  eq(ok(call('poc.ping', {})).version, '1.4.2');
+  eq(ok(call('poc.ping', {})).version, '1.4.3');
   eq(ok(call('poc.ping', {})).developer, 'Fatur Rizky Fahriansyah', 'atribusi pengembang di API');
 });
 

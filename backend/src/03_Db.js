@@ -304,6 +304,18 @@ var Db = (function () {
       return clean(stored);
     },
 
+    /** Kosongkan seluruh isi sheet (kecuali baris judul). Hanya untuk reset data uji; hasilnya tidak bisa dibatalkan. */
+    purge: function (name) {
+      var t = load(name);
+      var n = t.rows.length;
+      var sh = sheet(name);
+      var last = sh.getLastRow();
+      if (last > 1) sh.getRange(2, 1, last - 1, Math.max(t.headers.length, 1)).clearContent();
+      _tableCache[name] = { headers: t.headers, rows: [], rowIndexById: {} };
+      l2Bump(name);
+      return n;
+    },
+
     softDelete: function (name, id, actorId) {
       return this.update(name, id, { deleted_at: Util.nowIso() }, actorId);
     },
