@@ -9,6 +9,7 @@
  */
 import { api } from '../api.js';
 import { esc, $, $$, toast, busy, openDialog, confirmDialog, errorText, tabs, dateTime, badge } from '../ui.js';
+import { openLampiran, kopLampiran, kakiLampiran, formalTable } from '../print.js';
 import { SOAL_PROPOSAL, BANK_PRE_POST } from './soal-proposal.js';
 import { qrMatrix } from '../../vendor/qrcode.js';
 import { optionTiles, playUrl, boardList, podium, wClass, liveBoard, snapBoard, playBoard, confetti } from '../game-ui.js';
@@ -56,6 +57,12 @@ async function gameTab(box, ctx) {
     <section class="card"><h2>Soal pre-test dan post-test</h2>
       <p class="small muted">${banks[BANK_PRE_POST] ? `Bank "${esc(BANK_PRE_POST)}" sudah ada (${banks[BANK_PRE_POST]} soal). Pre-test dan Post-test memakai bank yang sama.` : 'Isi 12 soal dari Proposal (Lampiran 2 bagian D) ke bank soal. Pemateri wajib mencocokkan soal nomor 9, 10, dan 12 dengan teks resmi UUD 1945 sebelum dipakai.'}</p>
       ${banks[BANK_PRE_POST] ? '' : '<button class="btn secondary" type="button" id="seed-soal">Isi 12 soal dari proposal</button>'}</section>
+    <section class="card"><h2>Bandingkan pre-test dan post-test</h2>
+      ${sessions.filter((x) => x.status === 'selesai').length >= 2 ? `<p class="small muted">Pilih game pre-test dan post-test yang sudah selesai. Peserta dicocokkan lewat nomor peserta, jadi kedua game harus memakai cara masuk "Nomor peserta".</p>
+      <div class="grid two"><div class="field"><label for="cp-a">Pre-test</label><select id="cp-a">${sessions.filter((x) => x.status === 'selesai').map((x) => `<option value="${esc(x.id)}">${esc(x.judul)} · ${esc(dateTime(x.created_at))}</option>`).join('')}</select></div>
+      <div class="field"><label for="cp-b">Post-test</label><select id="cp-b">${sessions.filter((x) => x.status === 'selesai').map((x, i) => `<option value="${esc(x.id)}" ${i === 0 ? 'selected' : ''}>${esc(x.judul)} · ${esc(dateTime(x.created_at))}</option>`).join('')}</select></div></div>
+      <button class="btn secondary" type="button" id="cp-go">Bandingkan</button><div id="cp-out" class="mt-8"></div>`
+        : '<p class="small muted">Tersedia setelah ada dua game yang selesai (pre-test dan post-test).</p>'}</section>
     <section class="card"><h2>Riwayat game</h2><ul class="list" id="gl">${sessions.map((s) => `<li class="list-item" data-id="${esc(s.id)}">
       <div class="row"><span class="title">${esc(s.judul)}</span>${badge(s.status === 'selesai' ? 'Selesai' : s.status === 'lobby' ? 'Menunggu pemain' : 'Berjalan')}</div>
       <div class="meta">PIN ${esc(s.pin)} · ${s.mode === 'live' ? 'Live' : 'Mandiri'} · ${esc(s.bank)} · ${s.jumlah_soal} soal${s.jumlah_pemain ? ' · ' + s.jumlah_pemain + ' pemain' : ''} · ${esc(dateTime(s.created_at))}</div>
@@ -92,6 +99,27 @@ async function gameTab(box, ctx) {
     } catch (err) { toast(errorText(err), 'err'); }
     done();
   });
+  const cpGo = $('#cp-go', box);
+  if (cpGo) {
+    const sel = $$('#cp-a option', box); if (sel.length > 1) $('#cp-a', box).value = sel[sel.length - 1].value; // terlama = pre-test
+    cpGo.addEventListener('click', async () => {
+      const out = $('#cp-out', box); const done = busy(cpGo, 'Membandingkan…');
+      try {
+        const r = await api('game.compare', { pre: $('#cp-a', box).value, post: $('#cp-b', box).value });
+        const k = r.ringkas;
+        const cols = [{ h: 'No', cls: 'c', v: (x, n) => String(n) }, { h: 'Nomor', v: (x) => x.nomor }, { h: 'Nama', v: (x) => x.nama }, { h: 'Kelas', v: (x) => x.kelas },
+          { h: 'Pre', cls: 'c', v: (x) => x.pre_nilai + ' (' + x.pre_benar + '/' + r.pre.jumlah_soal + ')' }, { h: 'Post', cls: 'c', v: (x) => x.post_nilai + ' (' + x.post_benar + '/' + r.post.jumlah_soal + ')' },
+          { h: 'Selisih', cls: 'c', v: (x) => (x.selisih > 0 ? '+' : '') + x.selisih }];
+        const ringkas = `<div class="stat-grid"><div class="stat tone-blue"><div class="num">${k.rata_pre}</div><div class="lbl">Rata-rata pre-test</div></div><div class="stat tone-blue"><div class="num">${k.rata_post}</div><div class="lbl">Rata-rata post-test</div></div><div class="stat tone-blue"><div class="num">${k.rata_selisih > 0 ? '+' : ''}${k.rata_selisih}</div><div class="lbl">Rata-rata kenaikan</div></div><div class="stat tone-blue"><div class="num">${k.naik}/${k.pasangan}</div><div class="lbl">Peserta naik</div></div></div>
+          <p class="small muted">Nilai = persen jawaban benar. ${k.pasangan} peserta ikut keduanya; naik ${k.naik}, sama ${k.sama}, turun ${k.turun}. Hanya pre-test: ${k.hanya_pre}. Hanya post-test: ${k.hanya_post}.${k.tanpa_nomor ? ' ' + k.tanpa_nomor + ' pemain tanpa nomor peserta tidak bisa dicocokkan.' : ''}</p>`;
+        out.innerHTML = ringkas + `<div class="table-wrap">${formalTable(cols, r.baris, { empty: 'Belum ada peserta yang ikut keduanya.' })}</div><div class="btn-row"><button class="btn secondary small" type="button" id="cp-print">Cetak perbandingan</button></div>`;
+        $('#cp-print', out).addEventListener('click', () => openLampiran({ title: 'Perbandingan pre-test dan post-test', build: async () => `${await kopLampiran({ judul: 'Perbandingan Nilai Pre-test dan Post-test' })}
+          <p>Rata-rata pre-test <strong>${k.rata_pre}</strong>, post-test <strong>${k.rata_post}</strong>, selisih <strong>${k.rata_selisih}</strong> (skala 0 sampai 100). Peserta yang ikut keduanya: ${k.pasangan}; naik ${k.naik}, sama ${k.sama}, turun ${k.turun}.</p>
+          ${formalTable(cols, r.baris, { empty: 'Belum ada data.' })}${kakiLampiran(r.pre.judul + ' dan ' + r.post.judul)}` }));
+      } catch (err) { toast(errorText(err), 'err'); }
+      done();
+    });
+  }
   const seed = $('#seed-soal', box);
   if (seed) seed.addEventListener('click', async () => {
     if (!(await confirmDialog('Isi 12 soal dari proposal?', 'Soal ditambahkan ke bank "' + BANK_PRE_POST + '" (jenis Pre-test, tidak tampil di situs publik).'))) return;

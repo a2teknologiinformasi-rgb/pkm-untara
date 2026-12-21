@@ -9,12 +9,12 @@
  * jatuh ke cache saat offline. Permintaan API (Apps Script) TIDAK pernah di-cache.
  * Naikkan VERSION setiap rilis agar cache lama dibersihkan.
  */
-const VERSION = 'pkm-untara-v1.4.3';
+const VERSION = 'pkm-untara-v1.4.4';
 const CORE = [
   './', './index.html', './app/', './app/index.html', './manifest.webmanifest',
   './assets/css/app.css',
   './assets/js/config.js', './assets/js/api.js', './assets/js/ui.js', './assets/js/brand.js', './assets/js/app.js', './assets/js/pwa.js',
-  './assets/js/offline.js', './assets/js/crud.js', './assets/js/print.js', './assets/js/guide.js', './assets/js/views/proyektor.js', './assets/js/views/siaga.js', './assets/js/views/cetak.js', './assets/js/views/panduan.js', './assets/js/views/proposal.js', './assets/js/views/soal-proposal.js', './assets/proposal/proposal.json', './assets/materi/decks.json', './assets/js/poc.js', './assets/js/public.js',
+  './assets/js/offline.js', './assets/js/crud.js', './assets/js/print.js', './assets/js/guide.js', './assets/js/views/proyektor.js', './assets/js/views/siaga.js', './assets/js/views/cetak.js', './assets/js/views/panduan.js', './assets/js/views/proposal.js', './assets/js/views/soal-proposal.js', './assets/js/views/bahan.js', './assets/proposal/proposal.json', './assets/materi/decks.json', './assets/js/poc.js', './assets/js/public.js',
   './assets/js/game-ui.js', './assets/js/game-player.js', './assets/js/minigames.js', './assets/js/views/game.js',
   './assets/js/views/beranda.js', './assets/js/views/kepanitiaan.js', './assets/js/views/keuangan.js',
   './assets/js/views/harih.js', './assets/js/views/edukasi.js', './assets/js/views/hasil.js', './assets/js/views/sistem.js',

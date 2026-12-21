@@ -1,13 +1,13 @@
 {
   "name": "pkm-untara",
-  "version": "1.4.3",
+  "version": "1.4.4",
   "private": true,
   "author": "Fatur Rizky Fahriansyah",
   "license": "UNLICENSED",
   "copyright": "Copyright (c) 2026 Fatur Rizky Fahriansyah. All rights reserved.",
   "description": "PKM-UNTARA — Pengabdian Kepada Masyarakat, Universitas Tangerang Raya",
   "scripts": {
-    "test": "node tests/backend.test.js && node tests/modules.test.js && node tests/game.test.js && node tests/v12.test.js && node tests/v13.test.js && node tests/v132.test.js && node tests/v14.test.js && node tests/v141.test.js",
+    "test": "node tests/backend.test.js && node tests/modules.test.js && node tests/game.test.js && node tests/v12.test.js && node tests/v13.test.js && node tests/v132.test.js && node tests/v14.test.js && node tests/v141.test.js && node tests/v142.test.js && node tests/v143.test.js",
     "test:e2e": "node tests/e2e.test.js",
     "test:visual": "node tests/visual.test.js",
     "build": "node scripts/build-gs.js && node scripts/gen-schema-doc.js",

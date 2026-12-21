@@ -17,7 +17,7 @@ export const BRAND = {
   systemLong: 'Sistem Manajemen Pengabdian Kepada Masyarakat',
   project: 'PKM-UNTARA Management System',
   institution: 'Universitas Tangerang Raya',
-  version: '1.4.3',
+  version: '1.4.4',
   developedSince: 2026,
   developer: {
     name: 'Fatur Rizky Fahriansyah',
@@ -65,6 +65,7 @@ export const TECH = [
 ];
 
 export const RELEASES = [
+  ['1.4.4', 'Desember 2026', 'Menu Bahan kegiatan (cara menjalankan tiap sesi, kartu siap cetak dan tampil di layar), unduhan PPT di Mode proyektor, dan perbandingan nilai pre-test dan post-test per peserta.'],
   ['1.4.3', 'Desember 2026', 'Reset data uji (nomor peserta dan sertifikat kembali ke 1), RAB per barang di Keuangan, jenis game Pre-test/Post-test dengan nomor peserta, isi 12 soal dari proposal, dan tombol kosongkan daftar registrasi di perangkat.'],
   ['1.4.2', 'Desember 2026', 'Tanda tangan lampiran hanya tim pelaksana per divisi; susunan panitia berurut hierarki tanpa bagan tumpang tindih; panduan penggunaan ringkas; pembuat surat di menu Surat & perizinan; empat PPT materi baru (71 slide); layar proyektor tidak lagi kosong saat slide dimuat; menu Proposal yang responsif.'],
   ['1.4.1', 'Desember 2026', 'Siaga hari-H: pemeriksaan kesiapan otomatis dan checklist per divisi; Dokumen cetak (surat izin, undangan, berita acara, daftar hadir, kerangka laporan akhir); panduan per peran; game cukup dengan nama; Editor Publikasi dapat menerbitkan materi.'],

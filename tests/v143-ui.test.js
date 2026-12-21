@@ -98,6 +98,36 @@ const assert = (c, m) => { if (!c) throw new Error(m); };
     assert(await page.isVisible('#clear-dev'), 'tombol kosongkan');
   });
 
+  await step('Bahan kegiatan: sesi tampil, cetak kartu dan layar penuh bekerja', async () => {
+    await go('#/bahan');
+    const n = await page.$$eval('.bk-sesi', (e) => e.length);
+    assert(n >= 12, 'jumlah sesi: ' + n);
+    await page.click('.bk-sesi:has-text("Simulasi komentar") summary');
+    await shot('bahan');
+    await page.click('.bk-sesi:has-text("Praktik cek fakta") summary');
+    await page.click('[data-cetak="hoaks"]');
+    await page.waitForSelector('.print-overlay .paper .bk-kartu');
+    const k = await page.$$eval('.print-overlay .bk-kartu', (e) => e.length);
+    assert(k === 8, 'kartu hoaks: ' + k);
+    assert(!(await page.textContent('.print-overlay .paper')).includes('konteks gambar salah'), 'kartu peserta tanpa kunci');
+    await shot('bahan-kartu');
+    await page.click('.print-overlay button:has-text("Tutup")');
+    await page.click('[data-cetak="kunci-tes"]');
+    await page.waitForSelector('.print-overlay .paper table');
+    assert((await page.$$eval('.print-overlay table tbody tr', (e) => e.length)) === 12, 'kunci 12 soal');
+    await page.click('.print-overlay button:has-text("Tutup")');
+    await page.click('.bk-sesi:has-text("Diskusi singkat") summary');
+    await page.click('[data-layar="hkb"]');
+    await page.waitForSelector('.bk-stage .bk-q');
+    assert(await page.isHidden('.bk-stage .bk-a'), 'jawaban tersembunyi');
+    await page.keyboard.press('j');
+    assert(await page.isVisible('.bk-stage .bk-a'), 'jawaban tampil');
+    await page.keyboard.press('ArrowRight');
+    assert((await page.textContent('#bk-n')).trim() === '2 / 6', 'maju satu kartu');
+    await shot('bahan-layar');
+    await page.keyboard.press('Escape');
+  });
+
   await step('Tidak ada error JavaScript atau pelanggaran CSP', async () => { assert(!errs.length, errs.join(' | ').slice(0, 400)); });
 
   await browser.close(); server.close();

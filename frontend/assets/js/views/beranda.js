@@ -88,7 +88,7 @@ function render(main, ctx, d, animate) {
     </section>
 
     ${h === 0 ? `<div class="harih-banner">${icon('sparkle')}<div><strong>Mode Hari-H</strong><span>Akses cepat petugas lapangan.</span></div>
-      <div class="harih-links"><a href="#/registrasi">Registrasi</a><a href="#/konsumsi">Konsumsi</a><a href="#/rundown">Rundown</a><a href="#/game">Game</a></div></div>` : ''}
+      <div class="harih-links"><a href="#/registrasi">Registrasi</a><a href="#/konsumsi">Konsumsi</a><a href="#/rundown">Rundown</a><a href="#/game">Game</a><a href="#/bahan">Bahan</a><a href="#/proyektor">Proyektor</a></div></div>` : ''}
 
     <div class="stat-grid">
       ${d.tugas ? stat('blue', 'tasks', d.tugas.progres + '%', `Tugas selesai (${d.tugas.selesai}/${d.tugas.total})`, { count: d.tugas.progres, fmt: 'pct', href: '#/tugas' }) : ''}

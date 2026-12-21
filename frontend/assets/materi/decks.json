@@ -55,7 +55,8 @@
      "judul": "Ikrar kita",
      "catatan": "PENUTUP (pemateri 3 dan MC). Ajak peserta berdiri dan mengucapkan ikrar bersama. Ucapkan terima kasih kepada sekolah, guru pendamping, dan peserta. Peserta mengisi kartu ikrar saat aksi nyata."
     }
-   ]
+   ],
+   "pptx": "ppt/PPT-0-Pembuka-dan-Penutup.pptx"
   },
   {
    "id": "materi-1",
@@ -167,7 +168,8 @@
      "judul": "Transisi",
      "catatan": "TRANSISI. Ucapkan terima kasih dan perkenalkan Pemateri 2. Ingatkan peserta tentang jeda dan ice breaking sebelum materi berikutnya."
     }
-   ]
+   ],
+   "pptx": "ppt/PPT-1-Materi-Santun.pptx"
   },
   {
    "id": "materi-2",
@@ -274,7 +276,8 @@
      "judul": "Transisi",
      "catatan": "TRANSISI. Umumkan waktu kembali ke aula. Ingatkan peserta untuk tidak membagikan kabar yang belum diperiksa selama istirahat."
     }
-   ]
+   ],
+   "pptx": "ppt/PPT-2-Materi-Cerdas.pptx"
   },
   {
    "id": "materi-3",
@@ -381,7 +384,8 @@
      "judul": "Transisi",
      "catatan": "TRANSISI. Pemateri 3 menyerahkan acara kepada MC. Ingatkan peserta bahwa pertanyaan game berasal dari materi hari ini."
     }
-   ]
+   ],
+   "pptx": "ppt/PPT-3-Materi-Bertanggung-Jawab.pptx"
   }
  ]
 }

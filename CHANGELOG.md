@@ -3,6 +3,14 @@
 PKM-UNTARA Management System — Copyright (c) 2026 Fatur Rizky Fahriansyah. All rights reserved.
 Seluruh versi di bawah dirancang dan dikembangkan oleh **Fatur Rizky Fahriansyah** (System Designer, Developer & Project Creator).
 
+## 1.4.4 — 22 Desember 2026 (bahan kegiatan, PPT, perbandingan tes)
+
+- **Bahan kegiatan** (menu baru, Edukasi): cara menjalankan 12 sesi hari-H sesuai rundown proposal, kartu kasus simulasi, kartu Hoaks atau Fakta (dengan lembar kunci terpisah), kartu H, K, B, soal dan kunci pre/post-test cadangan kertas, lembar pesan kelompok, kartu ikrar (draf), piagam terima kasih (draf). Semua bisa dicetak A4 atau ditampilkan satu kartu per layar penuh (panah, J untuk jawaban). Tabel hadiah dan kenang-kenangan. Bagian di luar proposal diberi tanda USULAN.
+- **Mode proyektor:** tombol Unduh PPT (4 file PowerPoint yang bisa diedit, transisi memudar antar slide).
+- **Game:** kartu "Bandingkan pre-test dan post-test" per peserta (rata-rata, naik/sama/turun, bisa dicetak). Peserta dicocokkan lewat nomor peserta.
+- Beranda (hari-H): tautan cepat ke Bahan dan Proyektor.
+- Backend: aksi `game.compare`.
+
 ## 1.4.3 — 22 Desember 2026 (reset data uji, RAB, pre/post-test)
 
 - **Reset data uji** (Pengaturan > Data uji coba, khusus Admin): menghapus peserta, sertifikat, game, dan evaluasi percobaan, mengembalikan nomor peserta dan sertifikat ke 1, membuat backup otomatis lebih dulu, wajib mengetik "HAPUS DATA UJI", dan terkunci mulai tanggal pelaksanaan. Penyebab nomor tidak kembali: penghitung disimpan di sheet Counters, bukan di tabel peserta.

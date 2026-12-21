@@ -350,6 +350,51 @@ var Game = {
     };
   },
 
+  /**
+   * Bandingkan dua game (pre-test dan post-test) per peserta. Peserta dicocokkan lewat participant_id,
+   * atau nomor peserta bila participant_id kosong. Hanya peserta yang ikut KEDUANYA masuk perbandingan.
+   */
+  compare: function (ctx, d) {
+    Game.canHost(ctx);
+    var preId = String(d.pre || ''), postId = String(d.post || '');
+    if (!preId || !postId || preId === postId) throw new AppError('BAD_REQUEST', 'Pilih dua game yang berbeda: pre-test dan post-test.');
+    var pre = Db.byId('GameSessions', preId), post = Db.byId('GameSessions', postId);
+    if (!pre || !post) throw new AppError('NOT_FOUND', 'Game tidak ditemukan.');
+    var key = function (p) { return p.participant_id || (p.nomor_peserta ? 'no:' + p.nomor_peserta : ''); };
+    var load = function (sid) {
+      var m = {}; var tanpa = 0;
+      Db.where('GamePlayers', function (r) { return r.session_id === sid; }).forEach(function (p) { var k = key(p); if (k) m[k] = p; else tanpa++; });
+      return { map: m, tanpa: tanpa };
+    };
+    var A = load(preId), B = load(postId);
+    var nPre = Number(pre.jumlah_soal) || 0, nPost = Number(post.jumlah_soal) || 0;
+    var rows = [];
+    Object.keys(A.map).forEach(function (k) {
+      var a = A.map[k], b = B.map[k];
+      if (!b) return;
+      var pa = nPre ? Math.round(Number(a.benar || 0) / nPre * 100) : 0;
+      var pb = nPost ? Math.round(Number(b.benar || 0) / nPost * 100) : 0;
+      rows.push({ nomor: a.nomor_peserta || b.nomor_peserta || '', nama: a.nama || b.nama, kelas: a.kelas || b.kelas || '',
+        pre_benar: Number(a.benar || 0), post_benar: Number(b.benar || 0), pre_nilai: pa, post_nilai: pb, selisih: pb - pa });
+    });
+    rows.sort(function (x, y) { return String(x.nomor).localeCompare(String(y.nomor)); });
+    var avg = function (f) { return rows.length ? Math.round(rows.reduce(function (t, r) { return t + r[f]; }, 0) / rows.length * 10) / 10 : 0; };
+    return {
+      pre: { id: pre.id, judul: pre.judul, jumlah_soal: nPre, pemain: Object.keys(A.map).length + A.tanpa },
+      post: { id: post.id, judul: post.judul, jumlah_soal: nPost, pemain: Object.keys(B.map).length + B.tanpa },
+      ringkas: {
+        pasangan: rows.length, rata_pre: avg('pre_nilai'), rata_post: avg('post_nilai'), rata_selisih: avg('selisih'),
+        naik: rows.filter(function (r) { return r.selisih > 0; }).length,
+        sama: rows.filter(function (r) { return r.selisih === 0; }).length,
+        turun: rows.filter(function (r) { return r.selisih < 0; }).length,
+        hanya_pre: Object.keys(A.map).filter(function (k) { return !B.map[k]; }).length,
+        hanya_post: Object.keys(B.map).filter(function (k) { return !A.map[k]; }).length,
+        tanpa_nomor: A.tanpa + B.tanpa
+      },
+      baris: rows
+    };
+  },
+
   /** Nama peserta hadir untuk Roda undian. */
   wheelNames: function (ctx) {
     Game.canHost(ctx);
@@ -527,6 +572,7 @@ var Game = {
     'game.kick':    { write: true, fn: function (c, d) { return Game.kick(c, d); } },
     'game.finish':  { write: true, fn: function (c, d) { return Game.finish(c, d); } },
     'game.list':    { fn: function (c) { return Game.list(c); } },
+    'game.compare': { fn: function (c, d) { return Game.compare(c, d); } },
     'game.results': { fn: function (c, d) { return Game.results(c, d); } },
     'game.wheelNames': { fn: function (c) { return Game.wheelNames(c); } },
     // publik (tanpa login)

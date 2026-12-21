@@ -35,9 +35,10 @@ export async function proyektor(main, ctx) {
       ['Siap tanpa internet', 'Slide tersimpan di perangkat setelah dibuka sekali (indikator "siap offline"). Video YouTube tetap butuh internet; siapkan cadangan berkas video.']
     ]))}
     <h2 class="mt-16">Presentasi materi</h2>
+    <p class="small muted">Layar penuh di sini menampilkan slide sebagai gambar, jadi tanpa animasi dan tetap tampil walau offline. <strong>Unduh PPT</strong> memberi file PowerPoint yang bisa diedit, dengan transisi memudar antar slide; tayangkan dari PowerPoint bila ingin mengubah isi.</p>
     ${deckErr ? `<div class="alert err">${esc(deckErr)}</div>` : decks.map((d) => `<section class="card proj-card" data-deck="${esc(d.id)}">
         <div class="card-row"><div><h3 class="mb-0">${esc(d.judul)}</h3><p class="small muted mb-0">${esc(d.keterangan || '')}</p></div>
-        <button class="btn" data-play="${esc(d.id)}">Putar layar penuh</button></div>
+        <div class="btn-row mb-0"><button class="btn" data-play="${esc(d.id)}">Putar layar penuh</button>${d.pptx ? `<a class="btn secondary" href="${esc(BASE + d.pptx)}" download>Unduh PPT</a>` : ''}</div></div>
         <p class="small mb-0" data-offline="${esc(d.id)}">Menyiapkan slide agar bisa tampil tanpa internet…</p>
         <ol class="proj-list">${d.slides.map((s, i) => `<li><button type="button" class="link-btn" data-play="${esc(d.id)}" data-at="${i}">${esc(s.judul)}</button></li>`).join('')}</ol></section>`).join('') || '<div class="alert info">Belum ada presentasi.</div>'}
     <h2 class="mt-16">Video materi</h2>

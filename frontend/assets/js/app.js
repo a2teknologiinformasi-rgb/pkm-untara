@@ -25,6 +25,7 @@ import { siaga } from './views/siaga.js';
 import { cetak } from './views/cetak.js';
 import { panduan } from './views/panduan.js';
 import { proposal } from './views/proposal.js';
+import { bahan } from './views/bahan.js';
 import { pengguna, audit, pengaturan, akun } from './views/sistem.js';
 
 const state = { user: null, notif: { items: [], at: 0 } };
@@ -42,7 +43,7 @@ const any = (u, m) => can(u, m, ['K', 'D', 'S', 'A', 'L']);
 
 const ICON_MAP = { beranda: 'home', tugas: 'tasks', agenda: 'calendar', struktur: 'org', pengguna: 'shield', dokumen: 'file', kontak: 'contact', keuangan: 'wallet',
   rundown: 'clipboard', inventaris: 'box', registrasi: 'userplus', peserta: 'idcard', konsumsi: 'coffee', materi: 'book', dokumentasi: 'camera', evaluasi: 'star',
-  sertifikat: 'award', laporan: 'chart', proyektor: 'chart', siaga: 'check', cetak: 'file', panduan: 'info', proposal: 'file', game: 'game', pengaturan: 'sliders', audit: 'activity', uji: 'test', akun: 'user', tentang: 'info' };
+  sertifikat: 'award', laporan: 'chart', proyektor: 'chart', siaga: 'check', cetak: 'file', panduan: 'info', proposal: 'file', bahan: 'clipboard', game: 'game', pengaturan: 'sliders', audit: 'activity', uji: 'test', akun: 'user', tentang: 'info' };
 /** Label pendek untuk navigasi bawah HP (agar tidak terpotong dua baris). */
 const SHORT = { registrasi: 'Registrasi', agenda: 'Agenda', beranda: 'Beranda', tugas: 'Tugas' };
 const LOGO = '../assets/img/logo-mark.png';
@@ -68,6 +69,7 @@ const NAV = [
     { id: 'peserta', label: 'Peserta & rekap', show: (u) => can(u, 'peserta', ['K', 'L']), view: peserta }] },
   { group: 'Edukasi', items: [
     { id: 'materi', label: 'Materi & kuis', show: (u) => any(u, 'materi'), view: materi },
+    { id: 'bahan', label: 'Bahan kegiatan', show: (u) => any(u, 'materi') || any(u, 'rundown'), view: bahan },
     { id: 'proyektor', label: 'Mode proyektor', show: (u) => any(u, 'materi') || any(u, 'rundown'), view: proyektor },
     { id: 'game', label: 'Game & undian', show: (u) => can(u, 'materi', ['K']) || can(u, 'rundown', ['K']) || can(u, 'evaluasi', ['K']), view: game },
     { id: 'dokumentasi', label: 'Dokumentasi', show: (u) => any(u, 'materi'), view: dokumentasi },

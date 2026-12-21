@@ -143,7 +143,7 @@ const PW = 'KetuaVisual#2027';
       const t = await p.textContent(sel);
       assert(t.includes('Developed & Designed by') && t.includes(DEV), where + ': nama pengembang');
       assert(t.includes(`Copyright © ${year}. All Rights Reserved.`), where + ': © tahun berjalan ' + year);
-      assert(t.includes('v1.4.3'), where + ': versi');
+      assert(t.includes('v1.4.4'), where + ': versi');
       assert(!/Tentang sistem|Masuk panitia|Cek sertifikat|Sistem Manajemen Pengabdian/.test(t), where + ': footer tanpa menu/judul berulang');
     };
     await p.goto(base + '/#/beranda'); await p.waitForSelector('.hero h1'); await has('.pub-footer', 'situs publik');
